@@ -39,15 +39,35 @@ function saveSet(key, set) {
   localStorage.setItem(key, JSON.stringify([...set]));
 }
 
+function getUrlParams() {
+  return new URLSearchParams(window.location.search);
+}
+
+function syncUrlState() {
+  const params = new URLSearchParams();
+  params.set('os', state.os);
+  params.set('tab', state.tab);
+  if (state.query) params.set('q', state.query);
+  if (state.separator !== ',') params.set('sep', state.separator);
+  if (state.lang !== 'en') params.set('lang', state.lang);
+  if (state.formulaVersion !== 'All') params.set('ver', state.formulaVersion);
+  if (state.selectedFormula) params.set('formula', state.selectedFormula);
+  const next = `${window.location.pathname}?${params.toString()}`;
+  window.history.replaceState(null, '', next);
+}
+
+const urlParams = getUrlParams();
+
 const state = {
-  os: localStorage.getItem(STORAGE_KEYS.os) || detectDefaultOS(),
+  os: urlParams.get('os') || localStorage.getItem(STORAGE_KEYS.os) || detectDefaultOS(),
   compareAll: false,
-  tab: 'shortcuts', // 'shortcuts' | 'formulas' | 'trainer' | 'sandbox' | 'favorites'
+  tab: urlParams.get('tab') || 'shortcuts', // 'shortcuts' | 'formulas' | 'trainer' | 'sandbox' | 'favorites'
   shortcutCategory: 'All',
   formulaCategory: 'All',
-  query: '',
-  separator: localStorage.getItem(STORAGE_KEYS.separator) || ',',
-  lang: localStorage.getItem(STORAGE_KEYS.lang) || 'en',
+  formulaVersion: urlParams.get('ver') || 'All',
+  query: urlParams.get('q') || '',
+  separator: urlParams.get('sep') || localStorage.getItem(STORAGE_KEYS.separator) || ',',
+  lang: urlParams.get('lang') || localStorage.getItem(STORAGE_KEYS.lang) || 'en',
   theme: localStorage.getItem(STORAGE_KEYS.theme) || 'light',
   favShortcuts: loadSet(STORAGE_KEYS.favShortcuts),
   favFormulas: loadSet(STORAGE_KEYS.favFormulas),
@@ -55,7 +75,7 @@ const state = {
   sandbox: createSandboxState(),
   cmdOpen: false,
   cmdQuery: '',
-  selectedFormula: null,
+  selectedFormula: urlParams.get('formula') || null,
   toast: '',
 };
 
@@ -385,6 +405,13 @@ function render() {
   if (state.formulaCategory !== 'All') {
     filteredFormulas = filteredFormulas.filter((f) => f.category === state.formulaCategory);
   }
+  if (state.formulaVersion !== 'All') {
+    if (state.formulaVersion === 'Legacy') {
+      filteredFormulas = filteredFormulas.filter((f) => f.minVersion === 'All');
+    } else {
+      filteredFormulas = filteredFormulas.filter((f) => f.minVersion === state.formulaVersion);
+    }
+  }
   filteredFormulas = searchFormulas(filteredFormulas, state.query);
 
   // Favorites
@@ -513,6 +540,12 @@ function render() {
                 ${
                   state.tab === 'formulas'
                     ? `<div class="locale-toggle">
+                        <select id="version-select" class="select-input" aria-label="Excel Version">
+                          <option value="All" ${state.formulaVersion === 'All' ? 'selected' : ''}>All Versions</option>
+                          <option value="365" ${state.formulaVersion === '365' ? 'selected' : ''}>Excel 365 Only</option>
+                          <option value="2019" ${state.formulaVersion === '2019' ? 'selected' : ''}>Excel 2019+</option>
+                          <option value="Legacy" ${state.formulaVersion === 'Legacy' ? 'selected' : ''}>All Classic (Safe)</option>
+                        </select>
                         <select id="lang-select" class="select-input" aria-label="Excel Language">
                           ${LANGUAGES.map((l) => `<option value="${l.code}" ${state.lang === l.code ? 'selected' : ''}>${escapeHtml(l.label)}</option>`).join('')}
                         </select>
@@ -546,6 +579,7 @@ function render() {
   } else if (document.activeElement?.dataset?.sbR !== undefined) {
     // handled below via change/blur or keep simple
   }
+  syncUrlState();
 }
 
 // Event delegation
@@ -634,6 +668,9 @@ document.addEventListener('click', (e) => {
   } else if (target.dataset.sbPreset) {
     state.sandbox.formula = target.dataset.sbPreset;
     render();
+  } else if (target.id === 'sandbox-reset') {
+    state.sandbox = createSandboxState();
+    render();
   }
 });
 
@@ -641,6 +678,9 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'lang-select') {
     state.lang = e.target.value;
     localStorage.setItem(STORAGE_KEYS.lang, state.lang);
+    render();
+  } else if (e.target.id === 'version-select') {
+    state.formulaVersion = e.target.value;
     render();
   } else if (e.target.id === 'trainer-cat') {
     state.trainer.category = e.target.value;

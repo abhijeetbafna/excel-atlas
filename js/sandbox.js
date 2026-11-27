@@ -144,6 +144,51 @@ export function evaluateSandboxFormula(rawFormula, grid) {
       case 'TRIM': {
         return String(resolveArgVal(args[0] || '')).replace(/\s+/g, ' ').trim();
       }
+      case 'UPPER': {
+        return String(resolveArgVal(args[0] || '')).toUpperCase();
+      }
+      case 'LOWER': {
+        return String(resolveArgVal(args[0] || '')).toLowerCase();
+      }
+      case 'ROUND': {
+        const n = toNum(resolveArgVal(args[0] || ''));
+        const digits = toNum(resolveArgVal(args[1] || '0')) ?? 0;
+        if (n === null) return '#VALUE!';
+        const factor = Math.pow(10, digits);
+        return Math.round(n * factor) / factor;
+      }
+      case 'VLOOKUP': {
+        const lookupVal = String(resolveArgVal(args[0] || '')).toLowerCase();
+        const tableParts = (args[1] || '').split(':').map((s) => s.trim());
+        const start = parseCellRef(tableParts[0] || '');
+        const end = parseCellRef(tableParts[1] || tableParts[0] || '');
+        const colIdx = toNum(resolveArgVal(args[2] || '1'));
+        if (!start || !end || !colIdx || colIdx < 1) return '#VALUE!';
+        const minR = Math.min(start.r, end.r);
+        const maxR = Math.max(start.r, end.r);
+        const minC = Math.min(start.c, end.c);
+        const maxC = Math.max(start.c, end.c);
+        const targetCol = minC + colIdx - 1;
+        if (targetCol > maxC) return '#REF!';
+        for (let r = minR; r <= maxR; r++) {
+          if (String(grid[r][minC]).toLowerCase() === lookupVal) {
+            return grid[r][targetCol];
+          }
+        }
+        return '#N/A';
+      }
+      case 'MATCH': {
+        const lookupVal = String(resolveArgVal(args[0] || '')).toLowerCase();
+        const arr = getRangeValues(args[1] || '', grid);
+        const idx = arr.findIndex((v) => String(v).toLowerCase() === lookupVal);
+        return idx >= 0 ? idx + 1 : '#N/A';
+      }
+      case 'INDEX': {
+        const arr = getRangeValues(args[0] || '', grid);
+        const rowNum = toNum(resolveArgVal(args[1] || '1'));
+        if (!rowNum || rowNum < 1 || rowNum > arr.length) return '#REF!';
+        return arr[rowNum - 1];
+      }
       case 'IF': {
         const cond = args[0] || '';
         const comp = /^(.*?)(>=|<=|<>|>|<|=)(.*)$/.exec(cond);
@@ -284,8 +329,9 @@ export function renderSandboxView(sandbox, separator, escapeHtml) {
         </table>
       </div>
       <p style="font-size:12.5px;color:var(--text-subtle)">
-        Edit any cell above or try your own formula (<code>SUM</code>, <code>AVERAGE</code>, <code>MIN</code>, <code>MAX</code>, <code>COUNT</code>, <code>COUNTA</code>, <code>IF</code>, <code>SUMIF</code>, <code>COUNTIF</code>, <code>XLOOKUP</code>, <code>TEXTJOIN</code>, <code>TRIM</code>, <code>LEN</code>). Supports both <code>,</code> and <code>;</code> separators.
+        Edit any cell above or try your own formula (<code>SUM</code>, <code>AVERAGE</code>, <code>MIN</code>, <code>MAX</code>, <code>COUNT</code>, <code>COUNTA</code>, <code>ROUND</code>, <code>IF</code>, <code>SUMIF</code>, <code>COUNTIF</code>, <code>XLOOKUP</code>, <code>VLOOKUP</code>, <code>INDEX</code>, <code>MATCH</code>, <code>TEXTJOIN</code>, <code>TRIM</code>, <code>UPPER</code>, <code>LOWER</code>, <code>LEN</code>). Supports both <code>,</code> and <code>;</code> separators.
       </p>
+      <button class="icon-btn" id="sandbox-reset">↺ Reset Sample Data</button>
     </div>
   `;
 }
