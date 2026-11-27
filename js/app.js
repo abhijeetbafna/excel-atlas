@@ -76,6 +76,7 @@ const state = {
   sandbox: createSandboxState(),
   cmdOpen: false,
   cmdQuery: '',
+  cmdIndex: 0,
   selectedFormula: urlParams.get('formula') || null,
   toast: '',
 };
@@ -362,15 +363,21 @@ function renderFormulaModal() {
   `;
 }
 
-function renderCommandPalette() {
-  if (!state.cmdOpen) return '';
+function getCmdResults() {
   const scMatches = searchShortcuts(SHORTCUTS, state.cmdQuery, state.os).slice(0, 6);
   const fmMatches = searchFormulas(FORMULAS, state.cmdQuery).slice(0, 5);
+  return { scMatches, fmMatches, total: scMatches.length + fmMatches.length };
+}
+
+function renderCommandPalette() {
+  if (!state.cmdOpen) return '';
+  const { scMatches, fmMatches, total } = getCmdResults();
+  if (state.cmdIndex >= total) state.cmdIndex = Math.max(0, total - 1);
 
   const scHtml = scMatches
     .map(
-      (s) => `
-      <button class="cmd-item" data-cmd-shortcut="${escapeHtml(s.title)}">
+      (s, idx) => `
+      <button class="cmd-item ${state.cmdIndex === idx ? 'selected' : ''}" data-cmd-shortcut="${escapeHtml(s.title)}">
         <div>
           <div style="font-weight:600;font-size:13.5px">${escapeHtml(s.title)}</div>
           <div style="font-size:12px;color:var(--text-subtle)">Shortcut · ${escapeHtml(s.category)}</div>
@@ -383,8 +390,8 @@ function renderCommandPalette() {
 
   const fmHtml = fmMatches
     .map(
-      (f) => `
-      <button class="cmd-item" data-open-formula="${escapeHtml(f.name)}">
+      (f, idx) => `
+      <button class="cmd-item ${state.cmdIndex === scMatches.length + idx ? 'selected' : ''}" data-open-formula="${escapeHtml(f.name)}">
         <div>
           <div style="font-weight:600;font-size:13.5px">fx ${escapeHtml(f.name)}</div>
           <div style="font-size:12px;color:var(--text-subtle)">Formula · ${escapeHtml(f.category)}</div>
@@ -629,6 +636,47 @@ function toggleFav(set, storageKey, id) {
   render();
 }
 
+let trainerTimerId = null;
+
+function stopTrainerTimer() {
+  if (trainerTimerId) {
+    clearInterval(trainerTimerId);
+    trainerTimerId = null;
+  }
+}
+
+function startTrainer60s() {
+  stopTrainerTimer();
+  const t = state.trainer;
+  t.pool = buildPool(SHORTCUTS, t.category);
+  t.index = 0;
+  t.score = 0;
+  t.attempts = 0;
+  t.streak = 0;
+  t.missed = [];
+  t.revealed = false;
+  t.feedback = null;
+  t.pressedKeys = [];
+  t.timedFinished = false;
+  t.timedActive = true;
+  t.timeLeft = 60;
+  render();
+  setTimeout(() => document.getElementById('trainer-capture')?.focus(), 0);
+  trainerTimerId = setInterval(() => {
+    t.timeLeft--;
+    if (t.timeLeft <= 0) {
+      stopTrainerTimer();
+      t.timedActive = false;
+      t.timedFinished = true;
+      if (t.score > t.highScore60) {
+        t.highScore60 = t.score;
+        localStorage.setItem('excelatlas_trainer_best60', String(t.highScore60));
+      }
+    }
+    render();
+  }, 1000);
+}
+
 // Event delegation
 document.addEventListener('click', (e) => {
   const target = e.target.closest('button, [data-close-modal], [data-close-cmd]');
@@ -694,7 +742,19 @@ document.addEventListener('click', (e) => {
   } else if (target.id === 'print-btn') {
     window.print();
   } else if (target.id === 'trainer-reveal') {
-    state.trainer.revealed = true;
+    const t = state.trainer;
+    t.revealed = true;
+    const cur = t.pool[t.index];
+    if (t.timedActive && cur && !t.missed.some((m) => m.id === cur.id)) {
+      t.missed.push(cur);
+    }
+    render();
+  } else if (target.id === 'trainer-start-60') {
+    startTrainer60s();
+  } else if (target.id === 'trainer-free-mode') {
+    stopTrainerTimer();
+    state.trainer.timedActive = false;
+    state.trainer.timedFinished = false;
     render();
   } else if (target.id === 'trainer-next') {
     const t = state.trainer;
@@ -743,6 +803,7 @@ document.addEventListener('input', (e) => {
     render();
   } else if (e.target.id === 'cmd-input') {
     state.cmdQuery = e.target.value;
+    state.cmdIndex = 0;
     render();
   } else if (e.target.id === 'sandbox-formula') {
     state.sandbox.formula = e.target.value;
@@ -751,6 +812,38 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
+  if (state.cmdOpen) {
+    const { scMatches, fmMatches, total } = getCmdResults();
+    if (e.key === 'ArrowDown' && total > 0) {
+      e.preventDefault();
+      state.cmdIndex = (state.cmdIndex + 1) % total;
+      render();
+      return;
+    }
+    if (e.key === 'ArrowUp' && total > 0) {
+      e.preventDefault();
+      state.cmdIndex = (state.cmdIndex - 1 + total) % total;
+      render();
+      return;
+    }
+    if (e.key === 'Enter' && total > 0) {
+      e.preventDefault();
+      if (state.cmdIndex < scMatches.length) {
+        const sc = scMatches[state.cmdIndex];
+        state.cmdOpen = false;
+        state.tab = 'shortcuts';
+        state.shortcutCategory = 'All';
+        state.query = sc.title;
+      } else {
+        const fm = fmMatches[state.cmdIndex - scMatches.length];
+        state.cmdOpen = false;
+        state.selectedFormula = fm.name;
+      }
+      render();
+      return;
+    }
+  }
+
   if (state.tab === 'trainer' && document.activeElement?.id === 'trainer-capture') {
     const keys = normalizeKeyboardEvent(e);
     if (keys.length) {
@@ -767,10 +860,20 @@ document.addEventListener('keydown', (e) => {
             t.score++;
             t.streak++;
             if (t.streak > t.bestStreak) t.bestStreak = t.streak;
-            t.feedback = { ok: true, text: 'Correct! Great muscle memory.' };
-            t.revealed = true;
+            if (t.timedActive) {
+              t.index = (t.index + 1) % t.pool.length;
+              t.revealed = false;
+              t.pressedKeys = [];
+              t.feedback = { ok: true, text: 'Correct! Next one...' };
+            } else {
+              t.feedback = { ok: true, text: 'Correct! Great muscle memory.' };
+              t.revealed = true;
+            }
           } else {
             t.streak = 0;
+            if (t.timedActive && current && !t.missed.some((m) => m.id === current.id)) {
+              t.missed.push(current);
+            }
             t.feedback = { ok: false, text: 'Not quite — try again or click Reveal Answer.' };
           }
         }

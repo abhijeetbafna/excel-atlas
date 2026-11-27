@@ -114,9 +114,13 @@ export function evaluateSandboxFormula(rawFormula, grid) {
   const args = splitArgs(fnMatch[2]);
 
   const resolveArgVal = (arg) => {
-    const pos = parseCellRef(arg);
+    const trimmed = arg.trim();
+    if (/^[A-Z0-9_.]+\(.*\)$/i.test(trimmed)) {
+      return evaluateSandboxFormula(`=${trimmed}`, grid);
+    }
+    const pos = parseCellRef(trimmed);
     if (pos) return grid[pos.r][pos.c];
-    return stripQuotes(arg);
+    return stripQuotes(trimmed);
   };
 
   try {
@@ -224,6 +228,32 @@ export function evaluateSandboxFormula(rawFormula, grid) {
         const vals = args.slice(2).flatMap((a) => getRangeValues(a, grid));
         return (ignoreEmpty ? vals.filter((v) => String(v).trim() !== '') : vals).join(delim);
       }
+      case 'UNIQUE': {
+        const vals = getRangeValues(args[0] || '', grid).filter((v) => String(v).trim() !== '');
+        return [...new Set(vals)];
+      }
+      case 'SORT': {
+        const vals = getRangeValues(args[0] || '', grid).filter((v) => String(v).trim() !== '');
+        const order = toNum(resolveArgVal(args[2] || '1')) ?? 1;
+        return [...vals].sort((a, b) => {
+          const na = toNum(a);
+          const nb = toNum(b);
+          const cmp = na !== null && nb !== null ? na - nb : String(a).localeCompare(String(b));
+          return order < 0 ? -cmp : cmp;
+        });
+      }
+      case 'FILTER': {
+        const vals = getRangeValues(args[0] || '', grid);
+        const comp = /^(.*?)(>=|<=|<>|>|<|=)(.*)$/.exec(args[1] || '');
+        if (!comp) return '#VALUE!';
+        const critRange = getRangeValues(comp[1].trim(), grid);
+        const rhs = resolveArgVal(comp[3].trim());
+        const out = [];
+        for (let i = 0; i < critRange.length && i < vals.length; i++) {
+          if (compareOp(critRange[i], comp[2], rhs)) out.push(vals[i]);
+        }
+        return out.length ? out : args[2] ? resolveArgVal(args[2]) : '#CALC!';
+      }
       default:
         return `#NAME? (${fn} not in mini-sandbox yet)`;
     }
@@ -236,15 +266,16 @@ export function renderSandboxView(sandbox, separator, escapeHtml) {
   const sep = separator === ';' ? '; ' : ', ';
   const presets = [
     `=SUM(C2:C5)`,
-    `=AVERAGE(C2:C5)`,
+    `=IF(SUM(C2:C5)>2000${sep}"Target Met"${sep}"Below")`,
     `=XLOOKUP("Laptop"${sep}A2:A5${sep}C2:C5${sep}"Not Found")`,
+    `=FILTER(A2:A5${sep}B2:B5="East"${sep}"None")`,
+    `=UNIQUE(B2:B5)`,
+    `=SORT(A2:A5)`,
     `=SUMIF(B2:B5${sep}"East"${sep}C2:C5)`,
-    `=COUNTIF(C2:C5${sep}">400")`,
-    `=IF(C2>500${sep}"High"${sep}"Normal")`,
-    `=TEXTJOIN(", "${sep}TRUE${sep}A2:A5)`,
   ];
 
   const result = evaluateSandboxFormula(sandbox.formula, sandbox.grid);
+  const isSpill = Array.isArray(result);
   const cols = ['A', 'B', 'C', 'D'];
 
   const rowsHtml = sandbox.grid
@@ -284,10 +315,21 @@ export function renderSandboxView(sandbox, separator, escapeHtml) {
           placeholder="Type a formula like =SUM(C2:C5)"
         />
         <div class="sandbox-result">
-          <span style="font-size:11px;color:var(--text-subtle)">RESULT</span>
-          <strong>${escapeHtml(String(result))}</strong>
+          <span style="font-size:11px;color:var(--text-subtle)">${isSpill ? `SPILLED (${result.length} ROWS)` : 'RESULT'}</span>
+          <strong>${escapeHtml(isSpill ? result.join(', ') : String(result))}</strong>
         </div>
       </div>
+
+      ${
+        isSpill
+          ? `<div class="spill-preview">
+               <span style="font-size:11.5px;color:var(--text-subtle);font-weight:600">Dynamic Array Spill Output:</span>
+               <div class="pills" style="margin-top:6px">
+                 ${result.map((v) => `<span class="tag tag-version">${escapeHtml(String(v))}</span>`).join('')}
+               </div>
+             </div>`
+          : ''
+      }
 
       <div class="pills" style="margin:12px 0">
         ${presets
