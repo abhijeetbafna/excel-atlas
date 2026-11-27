@@ -283,7 +283,8 @@ function renderFormulaModal() {
   const item = FORMULAS.find((f) => f.name === state.selectedFormula);
   if (!item) return '';
 
-  const syntaxStr = formatFormulaString(item.name, item.syntaxArgs, state.separator);
+  const displayName = getLocalizedFormulaName(item.name, state.lang);
+  const syntaxStr = formatFormulaString(displayName, item.syntaxArgs, state.separator);
   const argsHtml = item.argDescriptions
     .map(
       (a) =>
@@ -293,7 +294,7 @@ function renderFormulaModal() {
 
   const examplesHtml = item.examples
     .map((ex) => {
-      const fStr = formatFormulaString(item.name, ex.formulaArgs, state.separator);
+      const fStr = formatFormulaString(displayName, ex.formulaArgs, state.separator);
       return `
         <div style="margin-top:10px;padding:12px;background:var(--surface-muted);border-radius:8px">
           <div style="font-weight:600;font-size:13px;margin-bottom:6px">${escapeHtml(ex.title)}</div>
@@ -576,10 +577,15 @@ function render() {
       el.focus();
       if (typeof selStart === 'number') el.setSelectionRange(selStart, selStart);
     }
-  } else if (document.activeElement?.dataset?.sbR !== undefined) {
-    // handled below via change/blur or keep simple
   }
   syncUrlState();
+}
+
+function toggleFav(set, storageKey, id) {
+  if (set.has(id)) set.delete(id);
+  else set.add(id);
+  saveSet(storageKey, set);
+  render();
 }
 
 // Event delegation
@@ -613,17 +619,9 @@ document.addEventListener('click', (e) => {
     document.documentElement.classList.toggle('dark', state.theme === 'dark');
     render();
   } else if (target.dataset.favShortcut) {
-    const id = target.dataset.favShortcut;
-    if (state.favShortcuts.has(id)) state.favShortcuts.delete(id);
-    else state.favShortcuts.add(id);
-    saveSet(STORAGE_KEYS.favShortcuts, state.favShortcuts);
-    render();
+    toggleFav(state.favShortcuts, STORAGE_KEYS.favShortcuts, target.dataset.favShortcut);
   } else if (target.dataset.favFormula) {
-    const name = target.dataset.favFormula;
-    if (state.favFormulas.has(name)) state.favFormulas.delete(name);
-    else state.favFormulas.add(name);
-    saveSet(STORAGE_KEYS.favFormulas, state.favFormulas);
-    render();
+    toggleFav(state.favFormulas, STORAGE_KEYS.favFormulas, target.dataset.favFormula);
   } else if (target.dataset.copy) {
     copyText(target.dataset.copy);
   } else if (target.dataset.openFormula) {

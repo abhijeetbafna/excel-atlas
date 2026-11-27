@@ -77,24 +77,30 @@ function stripQuotes(s) {
   return s;
 }
 
+function compareOp(lhsRaw, op, rhsRaw) {
+  const lhs = toNum(lhsRaw);
+  const rhs = toNum(rhsRaw);
+  if (lhs !== null && rhs !== null) {
+    if (op === '>') return lhs > rhs;
+    if (op === '<') return lhs < rhs;
+    if (op === '>=') return lhs >= rhs;
+    if (op === '<=') return lhs <= rhs;
+    if (op === '<>') return lhs !== rhs;
+    return lhs === rhs;
+  }
+  const l = String(lhsRaw).toLowerCase();
+  const r = String(rhsRaw).toLowerCase();
+  return op === '<>' ? l !== r : l === r;
+}
+
 function matchesCriteria(cellVal, criteriaRaw) {
   const crit = stripQuotes(criteriaRaw);
   const opMatch = /^(>=|<=|<>|>|<|=)(.*)$/.exec(crit);
-  if (opMatch) {
-    const [, op, rhsRaw] = opMatch;
-    const lhs = toNum(cellVal);
-    const rhs = toNum(rhsRaw);
-    if (lhs !== null && rhs !== null) {
-      if (op === '>') return lhs > rhs;
-      if (op === '<') return lhs < rhs;
-      if (op === '>=') return lhs >= rhs;
-      if (op === '<=') return lhs <= rhs;
-      if (op === '<>') return lhs !== rhs;
-      if (op === '=') return lhs === rhs;
-    }
-    return String(cellVal).toLowerCase() === rhsRaw.toLowerCase();
-  }
-  return String(cellVal).toLowerCase() === crit.toLowerCase();
+  return opMatch ? compareOp(cellVal, opMatch[1], opMatch[2]) : compareOp(cellVal, '=', crit);
+}
+
+function getNumericArgs(args, grid) {
+  return args.flatMap((a) => getRangeValues(a, grid)).map(toNum).filter((n) => n !== null);
 }
 
 export function evaluateSandboxFormula(rawFormula, grid) {
@@ -115,41 +121,32 @@ export function evaluateSandboxFormula(rawFormula, grid) {
 
   try {
     switch (fn) {
-      case 'SUM': {
-        const vals = args.flatMap((a) => getRangeValues(a, grid)).map(toNum).filter((n) => n !== null);
-        return vals.reduce((acc, n) => acc + n, 0);
-      }
+      case 'SUM':
+        return getNumericArgs(args, grid).reduce((acc, n) => acc + n, 0);
       case 'AVERAGE': {
-        const vals = args.flatMap((a) => getRangeValues(a, grid)).map(toNum).filter((n) => n !== null);
-        if (!vals.length) return '#DIV/0!';
-        return (vals.reduce((acc, n) => acc + n, 0) / vals.length).toFixed(2);
+        const vals = getNumericArgs(args, grid);
+        return vals.length ? (vals.reduce((acc, n) => acc + n, 0) / vals.length).toFixed(2) : '#DIV/0!';
       }
       case 'MIN': {
-        const vals = args.flatMap((a) => getRangeValues(a, grid)).map(toNum).filter((n) => n !== null);
+        const vals = getNumericArgs(args, grid);
         return vals.length ? Math.min(...vals) : 0;
       }
       case 'MAX': {
-        const vals = args.flatMap((a) => getRangeValues(a, grid)).map(toNum).filter((n) => n !== null);
+        const vals = getNumericArgs(args, grid);
         return vals.length ? Math.max(...vals) : 0;
       }
-      case 'COUNT': {
-        return args.flatMap((a) => getRangeValues(a, grid)).map(toNum).filter((n) => n !== null).length;
-      }
-      case 'COUNTA': {
+      case 'COUNT':
+        return getNumericArgs(args, grid).length;
+      case 'COUNTA':
         return args.flatMap((a) => getRangeValues(a, grid)).filter((v) => String(v).trim() !== '').length;
-      }
-      case 'LEN': {
+      case 'LEN':
         return String(resolveArgVal(args[0] || '')).length;
-      }
-      case 'TRIM': {
+      case 'TRIM':
         return String(resolveArgVal(args[0] || '')).replace(/\s+/g, ' ').trim();
-      }
-      case 'UPPER': {
+      case 'UPPER':
         return String(resolveArgVal(args[0] || '')).toUpperCase();
-      }
-      case 'LOWER': {
+      case 'LOWER':
         return String(resolveArgVal(args[0] || '')).toLowerCase();
-      }
       case 'ROUND': {
         const n = toNum(resolveArgVal(args[0] || ''));
         const digits = toNum(resolveArgVal(args[1] || '0')) ?? 0;
@@ -190,25 +187,9 @@ export function evaluateSandboxFormula(rawFormula, grid) {
         return arr[rowNum - 1];
       }
       case 'IF': {
-        const cond = args[0] || '';
-        const comp = /^(.*?)(>=|<=|<>|>|<|=)(.*)$/.exec(cond);
+        const comp = /^(.*?)(>=|<=|<>|>|<|=)(.*)$/.exec(args[0] || '');
         if (!comp) return '#VALUE!';
-        const lhsRaw = resolveArgVal(comp[1].trim());
-        const rhsRaw = resolveArgVal(comp[3].trim());
-        const lhs = toNum(lhsRaw);
-        const rhs = toNum(rhsRaw);
-        let ok = false;
-        const op = comp[2];
-        if (lhs !== null && rhs !== null) {
-          if (op === '>') ok = lhs > rhs;
-          else if (op === '<') ok = lhs < rhs;
-          else if (op === '>=') ok = lhs >= rhs;
-          else if (op === '<=') ok = lhs <= rhs;
-          else if (op === '<>') ok = lhs !== rhs;
-          else if (op === '=') ok = lhs === rhs;
-        } else {
-          ok = op === '<>' ? String(lhsRaw) !== String(rhsRaw) : String(lhsRaw) === String(rhsRaw);
-        }
+        const ok = compareOp(resolveArgVal(comp[1].trim()), comp[2], resolveArgVal(comp[3].trim()));
         return ok ? resolveArgVal(args[1] || '') : resolveArgVal(args[2] || '');
       }
       case 'SUMIF': {
