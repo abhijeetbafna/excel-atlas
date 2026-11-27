@@ -511,4 +511,408 @@ export const FORMULAS = [
       },
     ],
   },
+
+  // --- EXPANDED FORMULAS ---
+  {
+    name: 'XMATCH',
+    category: 'Lookup & Reference',
+    minVersion: '365',
+    summary: 'Modern replacement for MATCH with exact match by default, wildcard support, and reverse search.',
+    syntaxArgs: ['lookup_value', 'lookup_array', '[match_mode]', '[search_mode]'],
+    argDescriptions: [
+      { arg: 'lookup_value', desc: 'Value to search for.' },
+      { arg: 'lookup_array', desc: 'Range or array to search.' },
+      { arg: '[match_mode]', desc: '0 = Exact (default), -1 = Exact or next smaller, 1 = Exact or next larger.' },
+    ],
+    examples: [
+      {
+        title: 'Find last occurrence in a column',
+        formulaArgs: ['"Paid"', 'C2:C100', '0', '-1'],
+        result: '84',
+        explanation: 'search_mode = -1 searches from bottom to top.',
+      },
+    ],
+  },
+  {
+    name: 'CHOOSE',
+    category: 'Lookup & Reference',
+    minVersion: 'All',
+    summary: 'Returns a value from a list of choices based on an index number (1, 2, 3...).',
+    syntaxArgs: ['index_num', 'value1', '[value2]', '...'],
+    argDescriptions: [
+      { arg: 'index_num', desc: '1-based position to pick.' },
+      { arg: 'value1', desc: 'First choice.' },
+    ],
+    examples: [
+      {
+        title: 'Map quarter number to label',
+        formulaArgs: ['A2', '"Q1"', '"Q2"', '"Q3"', '"Q4"'],
+        result: '"Q3"',
+        explanation: 'Returns "Q3" when A2 is 3.',
+      },
+    ],
+  },
+  {
+    name: 'AND',
+    category: 'Logical',
+    minVersion: 'All',
+    summary: 'Returns TRUE if all given conditions are TRUE; otherwise returns FALSE.',
+    syntaxArgs: ['logical1', '[logical2]', '...'],
+    argDescriptions: [
+      { arg: 'logical1', desc: 'First condition to test.' },
+      { arg: '[logical2]', desc: 'Additional conditions.' },
+    ],
+    examples: [
+      {
+        title: 'Check two thresholds together',
+        formulaArgs: ['B2>50', 'C2="Approved"'],
+        result: 'TRUE',
+        explanation: 'Often nested inside =IF(AND(...), ...).',
+      },
+    ],
+  },
+  {
+    name: 'OR',
+    category: 'Logical',
+    minVersion: 'All',
+    summary: 'Returns TRUE if any of the given conditions is TRUE.',
+    syntaxArgs: ['logical1', '[logical2]', '...'],
+    argDescriptions: [
+      { arg: 'logical1', desc: 'First condition to test.' },
+    ],
+    examples: [
+      {
+        title: 'Flag weekend or holiday',
+        formulaArgs: ['A2="Sat"', 'A2="Sun"'],
+        result: 'TRUE',
+        explanation: 'Returns TRUE if A2 is either "Sat" or "Sun".',
+      },
+    ],
+  },
+  {
+    name: 'SWITCH',
+    category: 'Logical',
+    minVersion: '2019',
+    summary: 'Evaluates an expression against a list of values and returns the matching result.',
+    syntaxArgs: ['expression', 'value1', 'result1', '[default_or_value2]', '...'],
+    argDescriptions: [
+      { arg: 'expression', desc: 'Value or cell to match against.' },
+      { arg: 'value1', desc: 'First case value.' },
+      { arg: 'result1', desc: 'Result if expression equals value1.' },
+    ],
+    examples: [
+      {
+        title: 'Map status code to label',
+        formulaArgs: ['A2', '1', '"Open"', '2', '"Closed"', '"Unknown"'],
+        result: '"Open"',
+        explanation: 'Cleaner than nested IFs when matching a single cell against exact values.',
+      },
+    ],
+  },
+  {
+    name: 'SORTBY',
+    category: 'Dynamic Arrays',
+    minVersion: '365',
+    summary: 'Sorts a range based on the values in one or more corresponding ranges (even if those columns are not in the output).',
+    syntaxArgs: ['array', 'by_array1', '[sort_order1]', '...'],
+    argDescriptions: [
+      { arg: 'array', desc: 'Range to sort.' },
+      { arg: 'by_array1', desc: 'Range to sort by.' },
+      { arg: '[sort_order1]', desc: '1 = Ascending, -1 = Descending.' },
+    ],
+    examples: [
+      {
+        title: 'Sort names by score descending',
+        formulaArgs: ['A2:A50', 'C2:C50', '-1'],
+        result: 'Spilled list',
+        explanation: 'Returns only column A, sorted by column C from highest to lowest.',
+      },
+    ],
+  },
+  {
+    name: 'SEQUENCE',
+    category: 'Dynamic Arrays',
+    minVersion: '365',
+    summary: 'Generates a dynamic array of sequential numbers across rows and/or columns.',
+    syntaxArgs: ['rows', '[columns]', '[start]', '[step]'],
+    argDescriptions: [
+      { arg: 'rows', desc: 'Number of rows to generate.' },
+      { arg: '[columns]', desc: 'Number of columns (default 1).' },
+      { arg: '[start]', desc: 'Starting number (default 1).' },
+      { arg: '[step]', desc: 'Increment per value (default 1).' },
+    ],
+    examples: [
+      {
+        title: 'Generate numbers 1 to 10',
+        formulaArgs: ['10'],
+        result: '[1, 2, ..., 10]',
+        explanation: 'Instantly creates an auto-numbered list.',
+      },
+    ],
+  },
+  {
+    name: 'VSTACK',
+    category: 'Dynamic Arrays',
+    minVersion: '365',
+    summary: 'Appends multiple ranges or arrays vertically into a single combined table.',
+    syntaxArgs: ['array1', '[array2]', '...'],
+    argDescriptions: [
+      { arg: 'array1', desc: 'First range to stack.' },
+      { arg: '[array2]', desc: 'Second range to append below array1.' },
+    ],
+    examples: [
+      {
+        title: 'Combine Q1 and Q2 tables',
+        formulaArgs: ['Q1!A2:D50', 'Q2!A2:D50'],
+        result: 'Combined table',
+        explanation: 'Stacks Q2 rows directly beneath Q1 rows dynamically.',
+      },
+    ],
+  },
+  {
+    name: 'AVERAGE',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Calculates the arithmetic mean of numbers in a range.',
+    syntaxArgs: ['number1', '[number2]', '...'],
+    argDescriptions: [
+      { arg: 'number1', desc: 'First number or range.' },
+    ],
+    examples: [
+      {
+        title: 'Average sales',
+        formulaArgs: ['C2:C50'],
+        result: '650.00',
+        explanation: 'Ignores blank cells and text automatically.',
+      },
+    ],
+  },
+  {
+    name: 'COUNT',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Counts the number of cells in a range that contain numbers.',
+    syntaxArgs: ['value1', '[value2]', '...'],
+    argDescriptions: [
+      { arg: 'value1', desc: 'Range or value to count.' },
+    ],
+    examples: [
+      {
+        title: 'Count numeric entries',
+        formulaArgs: ['C2:C100'],
+        result: '98',
+        explanation: 'Use COUNTA() instead if you want to count text cells too.',
+      },
+    ],
+  },
+  {
+    name: 'COUNTA',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Counts the number of non-empty cells in a range (numbers, text, or errors).',
+    syntaxArgs: ['value1', '[value2]', '...'],
+    argDescriptions: [
+      { arg: 'value1', desc: 'Range to count non-blank cells.' },
+    ],
+    examples: [
+      {
+        title: 'Count filled rows',
+        formulaArgs: ['A2:A100'],
+        result: '99',
+        explanation: 'Counts every cell that is not completely empty.',
+      },
+    ],
+  },
+  {
+    name: 'ROUND',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Rounds a number to a specified number of decimal places.',
+    syntaxArgs: ['number', 'num_digits'],
+    argDescriptions: [
+      { arg: 'number', desc: 'Value or formula to round.' },
+      { arg: 'num_digits', desc: 'Decimal places (0 = nearest integer, -3 = nearest thousand).' },
+    ],
+    examples: [
+      {
+        title: 'Round currency to 2 decimals',
+        formulaArgs: ['A2*1.0825', '2'],
+        result: '108.25',
+        explanation: 'Prevents floating-point display/sum mismatches in financial models.',
+      },
+    ],
+  },
+  {
+    name: 'MAXIFS',
+    category: 'Math & Stats',
+    minVersion: '2019',
+    summary: 'Returns the maximum value among cells specified by one or more criteria.',
+    syntaxArgs: ['max_range', 'criteria_range1', 'criteria1', '...'],
+    argDescriptions: [
+      { arg: 'max_range', desc: 'Numeric range to find the maximum in.' },
+      { arg: 'criteria_range1', desc: 'Range to test against criteria1.' },
+      { arg: 'criteria1', desc: 'Condition to match.' },
+    ],
+    examples: [
+      {
+        title: 'Highest sale in East region',
+        formulaArgs: ['C2:C100', 'B2:B100', '"East"'],
+        result: '1,200',
+        explanation: 'Finds the max in column C where column B equals "East".',
+      },
+    ],
+  },
+  {
+    name: 'LEFT',
+    category: 'Text',
+    minVersion: 'All',
+    summary: 'Extracts a specified number of characters from the start (left) of a text string.',
+    syntaxArgs: ['text', '[num_chars]'],
+    argDescriptions: [
+      { arg: 'text', desc: 'Text string or cell.' },
+      { arg: '[num_chars]', desc: 'Number of characters to extract (default 1).' },
+    ],
+    examples: [
+      {
+        title: 'Extract 3-letter country code',
+        formulaArgs: ['A2', '3'],
+        result: '"USA"',
+        explanation: 'Returns the first 3 characters of A2.',
+      },
+    ],
+  },
+  {
+    name: 'RIGHT',
+    category: 'Text',
+    minVersion: 'All',
+    summary: 'Extracts a specified number of characters from the end (right) of a text string.',
+    syntaxArgs: ['text', '[num_chars]'],
+    argDescriptions: [
+      { arg: 'text', desc: 'Text string or cell.' },
+      { arg: '[num_chars]', desc: 'Number of characters to extract (default 1).' },
+    ],
+    examples: [
+      {
+        title: 'Extract last 4 digits',
+        formulaArgs: ['A2', '4'],
+        result: '"2026"',
+        explanation: 'Returns the rightmost 4 characters of A2.',
+      },
+    ],
+  },
+  {
+    name: 'MID',
+    category: 'Text',
+    minVersion: 'All',
+    summary: 'Extracts a substring from the middle of a text string given a start position and length.',
+    syntaxArgs: ['text', 'start_num', 'num_chars'],
+    argDescriptions: [
+      { arg: 'text', desc: 'Source text.' },
+      { arg: 'start_num', desc: '1-based starting character position.' },
+      { arg: 'num_chars', desc: 'Number of characters to extract.' },
+    ],
+    examples: [
+      {
+        title: 'Extract middle code',
+        formulaArgs: ['"INV-2026-99"', '5', '4'],
+        result: '"2026"',
+        explanation: 'Starts at character 5 and extracts 4 characters.',
+      },
+    ],
+  },
+  {
+    name: 'SUBSTITUTE',
+    category: 'Text',
+    minVersion: 'All',
+    summary: 'Replaces occurrences of old text with new text inside a string.',
+    syntaxArgs: ['text', 'old_text', 'new_text', '[instance_num]'],
+    argDescriptions: [
+      { arg: 'text', desc: 'Source text.' },
+      { arg: 'old_text', desc: 'Substring to replace.' },
+      { arg: 'new_text', desc: 'Replacement text.' },
+    ],
+    examples: [
+      {
+        title: 'Remove dashes from phone/ID',
+        formulaArgs: ['A2', '"-"', '""'],
+        result: '"5551234"',
+        explanation: 'Replaces every "-" with an empty string.',
+      },
+    ],
+  },
+  {
+    name: 'NOW',
+    category: 'Date & Time',
+    minVersion: 'All',
+    summary: 'Returns the current date and time dynamically.',
+    syntaxArgs: [],
+    argDescriptions: [],
+    examples: [
+      {
+        title: 'Current timestamp',
+        formulaArgs: [],
+        result: '2026-11-27 22:30',
+        explanation: 'Updates on workbook recalculation. Use Ctrl+Shift+; (Win) or Cmd+; (Mac) for a static timestamp.',
+      },
+    ],
+    relatedShortcuts: ['edit-time'],
+  },
+  {
+    name: 'DATE',
+    category: 'Date & Time',
+    minVersion: 'All',
+    summary: 'Constructs a valid Excel date from separate year, month, and day numbers.',
+    syntaxArgs: ['year', 'month', 'day'],
+    argDescriptions: [
+      { arg: 'year', desc: '4-digit year.' },
+      { arg: 'month', desc: 'Month number (1–12).' },
+      { arg: 'day', desc: 'Day number (1–31).' },
+    ],
+    examples: [
+      {
+        title: 'Build date from columns',
+        formulaArgs: ['A2', 'B2', 'C2'],
+        result: '2026-11-27',
+        explanation: 'Safely creates a real date value for sorting and date math.',
+      },
+    ],
+  },
+  {
+    name: 'EDATE',
+    category: 'Date & Time',
+    minVersion: 'All',
+    summary: 'Returns the date that is a specified number of months before or after a start date.',
+    syntaxArgs: ['start_date', 'months'],
+    argDescriptions: [
+      { arg: 'start_date', desc: 'Initial date.' },
+      { arg: 'months', desc: 'Positive for future months, negative for past months.' },
+    ],
+    examples: [
+      {
+        title: 'Add 6 months to contract start',
+        formulaArgs: ['A2', '6'],
+        result: '2027-05-27',
+        explanation: 'Great for subscription renewals and maturity dates.',
+      },
+    ],
+  },
+  {
+    name: 'NPV',
+    category: 'Financial',
+    minVersion: 'All',
+    summary: 'Calculates the Net Present Value of an investment using a discount rate and a series of future cash flows.',
+    syntaxArgs: ['rate', 'value1', '[value2]', '...'],
+    argDescriptions: [
+      { arg: 'rate', desc: 'Discount rate over one period.' },
+      { arg: 'value1', desc: 'Cash flow at period 1 (add initial period-0 outlay outside NPV!).' },
+    ],
+    examples: [
+      {
+        title: 'Net Present Value with Year-0 cost in B2',
+        formulaArgs: ['10%', 'C2:F2'],
+        result: '$14,250',
+        explanation: 'In Excel, always write =B2 + NPV(10%, C2:F2) since NPV starts discounting at period 1.',
+      },
+    ],
+  },
 ];
