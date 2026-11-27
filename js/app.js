@@ -1,0 +1,722 @@
+import { SHORTCUTS, SHORTCUT_CATEGORIES } from '../data/shortcuts.js';
+import { FORMULAS, FORMULA_CATEGORIES } from '../data/formulas.js';
+import { LANGUAGES, getLocalizedFormulaName } from '../data/locales.js';
+import { searchShortcuts, searchFormulas } from './search.js';
+import {
+  createTrainerState,
+  buildPool,
+  normalizeKeyboardEvent,
+  matchesBinding,
+  renderTrainerView,
+} from './trainer.js';
+import { createSandboxState, renderSandboxView } from './sandbox.js';
+
+const STORAGE_KEYS = {
+  os: 'excelatlas_os',
+  theme: 'excelatlas_theme',
+  favShortcuts: 'excelatlas_fav_shortcuts',
+  favFormulas: 'excelatlas_fav_formulas',
+  separator: 'excelatlas_separator',
+  lang: 'excelatlas_lang',
+};
+
+function detectDefaultOS() {
+  const ua = navigator.userAgent.toLowerCase();
+  if (ua.includes('mac')) return 'mac';
+  return 'windows';
+}
+
+function loadSet(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    return new Set(raw ? JSON.parse(raw) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveSet(key, set) {
+  localStorage.setItem(key, JSON.stringify([...set]));
+}
+
+const state = {
+  os: localStorage.getItem(STORAGE_KEYS.os) || detectDefaultOS(),
+  compareAll: false,
+  tab: 'shortcuts', // 'shortcuts' | 'formulas' | 'trainer' | 'sandbox' | 'favorites'
+  shortcutCategory: 'All',
+  formulaCategory: 'All',
+  query: '',
+  separator: localStorage.getItem(STORAGE_KEYS.separator) || ',',
+  lang: localStorage.getItem(STORAGE_KEYS.lang) || 'en',
+  theme: localStorage.getItem(STORAGE_KEYS.theme) || 'light',
+  favShortcuts: loadSet(STORAGE_KEYS.favShortcuts),
+  favFormulas: loadSet(STORAGE_KEYS.favFormulas),
+  trainer: createTrainerState(SHORTCUTS),
+  sandbox: createSandboxState(),
+  cmdOpen: false,
+  cmdQuery: '',
+  selectedFormula: null,
+  toast: '',
+};
+
+if (state.theme === 'dark') {
+  document.documentElement.classList.add('dark');
+}
+
+const MAC_KEY_SYMBOLS = {
+  Cmd: '⌘ Cmd',
+  Option: '⌥ Option',
+  Ctrl: '⌃ Ctrl',
+  Shift: '⇧ Shift',
+  Return: '↩ Return',
+  Left: '←',
+  Right: '→',
+  Up: '↑',
+  Down: '↓',
+};
+
+function formatKeyLabel(key, os) {
+  if (os === 'mac' && MAC_KEY_SYMBOLS[key]) return MAC_KEY_SYMBOLS[key];
+  return key;
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderKeyCombo(binding, os) {
+  if (!binding.supported) {
+    return `<span class="tag" style="background:var(--danger-bg);color:var(--danger-text)">Not natively supported</span>`;
+  }
+  const sep = binding.sequence ? '<span class="key-sep">then</span>' : '<span class="key-sep">+</span>';
+  const keysHtml = binding.keys
+    .map((k) => `<kbd class="kbd">${escapeHtml(formatKeyLabel(k, os))}</kbd>`)
+    .join(sep);
+  return `<div class="key-combo">${keysHtml}</div>`;
+}
+
+function formatFormulaString(name, args, sep) {
+  const joiner = sep === ';' ? '; ' : ', ';
+  return `=${name}(${args.join(joiner)})`;
+}
+
+function showToast(msg) {
+  state.toast = msg;
+  render();
+  setTimeout(() => {
+    if (state.toast === msg) {
+      state.toast = '';
+      render();
+    }
+  }, 2000);
+}
+
+function copyText(text) {
+  navigator.clipboard?.writeText(text).then(
+    () => showToast(`Copied: ${text}`),
+    () => showToast('Copy failed — please copy manually')
+  );
+}
+
+function renderShortcutCard(item) {
+  const binding = item.bindings[state.os];
+  const isPinned = state.favShortcuts.has(item.id);
+
+  let noteHtml = '';
+  if (!binding.supported && binding.workaround) {
+    noteHtml = `<div class="callout callout-danger"><strong>Workaround:</strong> ${escapeHtml(binding.workaround)}</div>`;
+  } else if (binding.note) {
+    noteHtml = `<div class="callout callout-warn"><strong>Note:</strong> ${escapeHtml(binding.note)}</div>`;
+  }
+
+  const relatedHtml = (item.relatedFormulas || [])
+    .map(
+      (fname) =>
+        `<button class="link-chip" data-open-formula="${escapeHtml(fname)}">fx ${escapeHtml(fname)}</button>`
+    )
+    .join('');
+
+  return `
+    <article class="card print-break-inside-avoid">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">${escapeHtml(item.title)}</h3>
+          <div class="card-meta" style="margin-top:4px">
+            <span class="tag">${escapeHtml(item.category)}</span>
+            ${binding.sequence && binding.supported ? '<span class="tag">Sequence</span>' : ''}
+          </div>
+        </div>
+        <button class="fav-btn no-print ${isPinned ? 'pinned' : ''}" data-fav-shortcut="${escapeHtml(item.id)}" title="Pin to My Cheat Sheet">
+          ${isPinned ? '★' : '☆'}
+        </button>
+      </div>
+      <div>${renderKeyCombo(binding, state.os)}</div>
+      <p class="card-desc">${escapeHtml(item.description)}</p>
+      ${noteHtml}
+      ${relatedHtml ? `<div class="card-meta no-print">${relatedHtml}</div>` : ''}
+    </article>
+  `;
+}
+
+function renderCompareTable(items) {
+  const rows = items
+    .map((item) => {
+      const isPinned = state.favShortcuts.has(item.id);
+      return `
+        <tr>
+          <td>
+            <div style="font-weight:700">${escapeHtml(item.title)}</div>
+            <div style="font-size:12px;color:var(--text-subtle)">${escapeHtml(item.category)}</div>
+          </td>
+          <td>${renderKeyCombo(item.bindings.windows, 'windows')}</td>
+          <td>
+            ${renderKeyCombo(item.bindings.mac, 'mac')}
+            ${item.bindings.mac.workaround ? `<div style="font-size:11.5px;color:var(--text-subtle);margin-top:4px">${escapeHtml(item.bindings.mac.workaround)}</div>` : ''}
+          </td>
+          <td>
+            ${renderKeyCombo(item.bindings.web, 'web')}
+            ${item.bindings.web.note ? `<div style="font-size:11.5px;color:var(--text-subtle);margin-top:4px">${escapeHtml(item.bindings.web.note)}</div>` : ''}
+          </td>
+          <td class="no-print">
+            <button class="fav-btn ${isPinned ? 'pinned' : ''}" data-fav-shortcut="${escapeHtml(item.id)}">${isPinned ? '★' : '☆'}</button>
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="compare-wrap">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>Action</th>
+            <th>Windows</th>
+            <th>macOS</th>
+            <th>Excel for Web</th>
+            <th class="no-print">Pin</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderFormulaCard(item) {
+  const isPinned = state.favFormulas.has(item.name);
+  const displayName = getLocalizedFormulaName(item.name, state.lang);
+  const syntaxStr = formatFormulaString(displayName, item.syntaxArgs, state.separator);
+  const example = item.examples[0];
+  const exampleStr = example ? formatFormulaString(displayName, example.formulaArgs, state.separator) : '';
+
+  const osNote = item.osNotes?.[state.os];
+  const relatedHtml = (item.relatedShortcuts || [])
+    .map((sid) => {
+      const sc = SHORTCUTS.find((s) => s.id === sid);
+      if (!sc) return '';
+      return `<button class="link-chip" data-jump-shortcut="${escapeHtml(sc.title)}">⌨ ${escapeHtml(sc.title)}</button>`;
+    })
+    .join('');
+
+  return `
+    <article class="card print-break-inside-avoid">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">${escapeHtml(displayName)}${displayName !== item.name ? ` <span style="font-size:12px;font-weight:500;color:var(--text-subtle)">(${escapeHtml(item.name)})</span>` : ''}</h3>
+          <div class="card-meta" style="margin-top:4px">
+            <span class="tag">${escapeHtml(item.category)}</span>
+            <span class="tag tag-version">Excel ${escapeHtml(item.minVersion)}</span>
+          </div>
+        </div>
+        <button class="fav-btn no-print ${isPinned ? 'pinned' : ''}" data-fav-formula="${escapeHtml(item.name)}" title="Pin to My Cheat Sheet">
+          ${isPinned ? '★' : '☆'}
+        </button>
+      </div>
+      <p class="card-desc">${escapeHtml(item.summary)}</p>
+      <div class="formula-syntax">
+        <code>${escapeHtml(syntaxStr)}</code>
+        <button class="copy-btn no-print" data-copy="${escapeHtml(exampleStr || syntaxStr)}">Copy</button>
+      </div>
+      ${
+        example
+          ? `<div style="font-size:12.5px;color:var(--text-muted)">
+              <strong>Example:</strong> <code>${escapeHtml(exampleStr)}</code> → <strong>${escapeHtml(example.result)}</strong>
+            </div>`
+          : ''
+      }
+      ${osNote ? `<div class="callout callout-warn">${escapeHtml(osNote)}</div>` : ''}
+      <div class="card-meta no-print" style="margin-top:auto;padding-top:4px;justify-content:space-between">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${relatedHtml}</div>
+        <button class="link-chip" data-open-formula="${escapeHtml(item.name)}">Details →</button>
+      </div>
+    </article>
+  `;
+}
+
+function renderFormulaModal() {
+  if (!state.selectedFormula) return '';
+  const item = FORMULAS.find((f) => f.name === state.selectedFormula);
+  if (!item) return '';
+
+  const syntaxStr = formatFormulaString(item.name, item.syntaxArgs, state.separator);
+  const argsHtml = item.argDescriptions
+    .map(
+      (a) =>
+        `<li><code>${escapeHtml(a.arg)}</code> — <span style="color:var(--text-muted)">${escapeHtml(a.desc)}</span></li>`
+    )
+    .join('');
+
+  const examplesHtml = item.examples
+    .map((ex) => {
+      const fStr = formatFormulaString(item.name, ex.formulaArgs, state.separator);
+      return `
+        <div style="margin-top:10px;padding:12px;background:var(--surface-muted);border-radius:8px">
+          <div style="font-weight:600;font-size:13px;margin-bottom:6px">${escapeHtml(ex.title)}</div>
+          <div class="formula-syntax">
+            <code>${escapeHtml(fStr)}</code>
+            <button class="copy-btn" data-copy="${escapeHtml(fStr)}">Copy</button>
+          </div>
+          <div style="font-size:13px;margin-top:6px"><strong>Result:</strong> ${escapeHtml(ex.result)}</div>
+          <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px">${escapeHtml(ex.explanation)}</div>
+        </div>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="modal-backdrop" data-close-modal="true">
+      <div class="modal" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <div>
+            <strong style="font-size:17px">${escapeHtml(item.name)}</strong>
+            <span class="tag tag-version" style="margin-left:8px">Excel ${escapeHtml(item.minVersion)}</span>
+          </div>
+          <button class="icon-btn" data-close-modal="true">✕ Close</button>
+        </div>
+        <div class="modal-body">
+          <p style="margin-top:0;color:var(--text-muted)">${escapeHtml(item.summary)}</p>
+          <div class="formula-syntax">
+            <code>${escapeHtml(syntaxStr)}</code>
+            <button class="copy-btn" data-copy="${escapeHtml(syntaxStr)}">Copy Syntax</button>
+          </div>
+          ${argsHtml ? `<h4 style="margin:16px 0 6px;font-size:13px;text-transform:uppercase;color:var(--text-subtle)">Arguments</h4><ul style="margin:0;padding-left:18px;font-size:13.5px;display:flex;flex-direction:column;gap:4px">${argsHtml}</ul>` : ''}
+          <h4 style="margin:16px 0 4px;font-size:13px;text-transform:uppercase;color:var(--text-subtle)">Examples (Separator: <code>${state.separator}</code>)</h4>
+          ${examplesHtml}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderCommandPalette() {
+  if (!state.cmdOpen) return '';
+  const scMatches = searchShortcuts(SHORTCUTS, state.cmdQuery, state.os).slice(0, 6);
+  const fmMatches = searchFormulas(FORMULAS, state.cmdQuery).slice(0, 5);
+
+  const scHtml = scMatches
+    .map(
+      (s) => `
+      <button class="cmd-item" data-cmd-shortcut="${escapeHtml(s.title)}">
+        <div>
+          <div style="font-weight:600;font-size:13.5px">${escapeHtml(s.title)}</div>
+          <div style="font-size:12px;color:var(--text-subtle)">Shortcut · ${escapeHtml(s.category)}</div>
+        </div>
+        ${renderKeyCombo(s.bindings[state.os], state.os)}
+      </button>
+    `
+    )
+    .join('');
+
+  const fmHtml = fmMatches
+    .map(
+      (f) => `
+      <button class="cmd-item" data-open-formula="${escapeHtml(f.name)}">
+        <div>
+          <div style="font-weight:600;font-size:13.5px">fx ${escapeHtml(f.name)}</div>
+          <div style="font-size:12px;color:var(--text-subtle)">Formula · ${escapeHtml(f.category)}</div>
+        </div>
+        <span class="tag tag-version">Excel ${escapeHtml(f.minVersion)}</span>
+      </button>
+    `
+    )
+    .join('');
+
+  return `
+    <div class="modal-backdrop" data-close-cmd="true">
+      <div class="modal" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <input
+            id="cmd-input"
+            type="text"
+            class="search-input"
+            style="max-width:none"
+            placeholder="Search any shortcut, keystroke (F4, Cmd+T), or formula (XLOOKUP)..."
+            value="${escapeHtml(state.cmdQuery)}"
+          />
+          <button class="icon-btn" data-close-cmd="true">Esc</button>
+        </div>
+        <div class="modal-body">
+          <div class="cmd-results">
+            ${scHtml || fmHtml ? scHtml + fmHtml : '<div style="text-align:center;padding:24px;color:var(--text-subtle)">No matching shortcuts or formulas.</div>'}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function render() {
+  const favCount = state.favShortcuts.size + state.favFormulas.size;
+
+  // Filter shortcuts
+  let filteredShortcuts = SHORTCUTS;
+  if (state.shortcutCategory !== 'All') {
+    filteredShortcuts = filteredShortcuts.filter((s) => s.category === state.shortcutCategory);
+  }
+  filteredShortcuts = searchShortcuts(filteredShortcuts, state.query, state.os);
+
+  // Filter formulas
+  let filteredFormulas = FORMULAS;
+  if (state.formulaCategory !== 'All') {
+    filteredFormulas = filteredFormulas.filter((f) => f.category === state.formulaCategory);
+  }
+  filteredFormulas = searchFormulas(filteredFormulas, state.query);
+
+  // Favorites
+  const pinnedShortcuts = SHORTCUTS.filter((s) => state.favShortcuts.has(s.id));
+  const pinnedFormulas = FORMULAS.filter((f) => state.favFormulas.has(f.name));
+
+  let mainContent = '';
+  if (state.tab === 'shortcuts') {
+    if (filteredShortcuts.length === 0) {
+      mainContent = `<div class="empty-state">No shortcuts match "<strong>${escapeHtml(state.query)}</strong>". Try clearing your filter.</div>`;
+    } else if (state.compareAll) {
+      mainContent = renderCompareTable(filteredShortcuts);
+    } else {
+      mainContent = `<div class="grid">${filteredShortcuts.map(renderShortcutCard).join('')}</div>`;
+    }
+  } else if (state.tab === 'formulas') {
+    if (filteredFormulas.length === 0) {
+      mainContent = `<div class="empty-state">No formulas match "<strong>${escapeHtml(state.query)}</strong>".</div>`;
+    } else {
+      mainContent = `<div class="grid">${filteredFormulas.map(renderFormulaCard).join('')}</div>`;
+    }
+  } else if (state.tab === 'trainer') {
+    mainContent = renderTrainerView(state.trainer, state.os, SHORTCUT_CATEGORIES, renderKeyCombo, escapeHtml);
+  } else if (state.tab === 'sandbox') {
+    mainContent = renderSandboxView(state.sandbox, state.separator, escapeHtml);
+  } else {
+    if (favCount === 0) {
+      mainContent = `<div class="empty-state">Your personal cheat sheet is empty. Click <strong>☆</strong> on any shortcut or formula to pin it here, then print or save as PDF.</div>`;
+    } else {
+      mainContent = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px" class="no-print">
+          <p style="margin:0;color:var(--text-muted);font-size:13.5px">Showing your pinned items for <strong>${state.os.toUpperCase()}</strong>.</p>
+          <button class="icon-btn" id="print-btn">🖨 Print / Save PDF</button>
+        </div>
+        ${pinnedShortcuts.length ? `<h3 style="margin:18px 0 4px">Pinned Shortcuts</h3><div class="grid">${pinnedShortcuts.map(renderShortcutCard).join('')}</div>` : ''}
+        ${pinnedFormulas.length ? `<h3 style="margin:18px 0 4px">Pinned Formulas</h3><div class="grid">${pinnedFormulas.map(renderFormulaCard).join('')}</div>` : ''}
+      `;
+    }
+  }
+
+  const categories = state.tab === 'shortcuts' ? SHORTCUT_CATEGORIES : FORMULA_CATEGORIES;
+  const activeCat = state.tab === 'shortcuts' ? state.shortcutCategory : state.formulaCategory;
+
+  const appEl = document.getElementById('app');
+  const activeElId = document.activeElement?.id;
+  const selStart = document.activeElement?.selectionStart;
+
+  appEl.innerHTML = `
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <div class="brand-logo">EA</div>
+          <div>
+            <h1 class="brand-title">ExcelAtlas</h1>
+            <p class="brand-sub">OS-aware shortcuts &amp; formulas reference</p>
+          </div>
+        </div>
+        <div class="header-controls no-print">
+          <div class="os-switcher" role="group" aria-label="Operating System">
+            <button class="os-btn ${state.os === 'windows' && !state.compareAll ? 'active' : ''}" data-os="windows">🪟 Windows</button>
+            <button class="os-btn ${state.os === 'mac' && !state.compareAll ? 'active' : ''}" data-os="mac">⌘ macOS</button>
+            <button class="os-btn ${state.os === 'web' && !state.compareAll ? 'active' : ''}" data-os="web">🌐 Web</button>
+          </div>
+          <button class="icon-btn ${state.compareAll ? 'active' : ''}" id="compare-toggle" title="Compare Windows, macOS, and Web side-by-side">
+            ⇄ Compare All
+          </button>
+          <button class="icon-btn" id="cmd-open-btn" title="Quick Search (Cmd/Ctrl + K)">
+            🔍 Quick Jump <span style="font-size:11px;opacity:0.7">${state.os === 'mac' ? '⌘K' : 'Ctrl+K'}</span>
+          </button>
+          <button class="icon-btn" id="theme-toggle" title="Toggle Dark/Light Theme">
+            ${state.theme === 'dark' ? '☀️' : '🌙'}
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="toolbar no-print">
+        <div class="toolbar-top">
+          <nav class="tabs" aria-label="Sections">
+            <button class="tab-btn ${state.tab === 'shortcuts' ? 'active' : ''}" data-tab="shortcuts">
+              ⌨️ Shortcuts <span class="badge-count">${SHORTCUTS.length}</span>
+            </button>
+            <button class="tab-btn ${state.tab === 'formulas' ? 'active' : ''}" data-tab="formulas">
+              𝑓𝑥 Formulas <span class="badge-count">${FORMULAS.length}</span>
+            </button>
+            <button class="tab-btn ${state.tab === 'trainer' ? 'active' : ''}" data-tab="trainer">
+              🎯 Trainer
+            </button>
+            <button class="tab-btn ${state.tab === 'sandbox' ? 'active' : ''}" data-tab="sandbox">
+              🧪 Sandbox
+            </button>
+            <button class="tab-btn ${state.tab === 'favorites' ? 'active' : ''}" data-tab="favorites">
+              ★ My Cheat Sheet <span class="badge-count">${favCount}</span>
+            </button>
+          </nav>
+
+          ${
+            state.tab === 'shortcuts' || state.tab === 'formulas'
+              ? `<div class="search-box">
+                  <span class="search-icon">🔍</span>
+                  <input
+                    id="main-search"
+                    type="text"
+                    class="search-input"
+                    placeholder="Filter ${state.tab}... (e.g. ${state.tab === 'shortcuts' ? 'paste values, F4, freeze' : 'XLOOKUP, dynamic array, sum'})"
+                    value="${escapeHtml(state.query)}"
+                  />
+                  <span class="search-kbd-hint">${state.os === 'mac' ? '⌘K' : 'Ctrl+K'}</span>
+                </div>`
+              : ''
+          }
+        </div>
+
+        ${
+          state.tab === 'shortcuts' || state.tab === 'formulas'
+            ? `<div class="filter-row">
+                <div class="pills">
+                  ${categories
+                    .map(
+                      (c) =>
+                        `<button class="pill ${activeCat === c ? 'active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`
+                    )
+                    .join('')}
+                </div>
+                ${
+                  state.tab === 'formulas'
+                    ? `<div class="locale-toggle">
+                        <select id="lang-select" class="select-input" aria-label="Excel Language">
+                          ${LANGUAGES.map((l) => `<option value="${l.code}" ${state.lang === l.code ? 'selected' : ''}>${escapeHtml(l.label)}</option>`).join('')}
+                        </select>
+                        <div class="os-switcher">
+                          <button class="os-btn ${state.separator === ',' ? 'active' : ''}" data-sep=",">Comma (,)</button>
+                          <button class="os-btn ${state.separator === ';' ? 'active' : ''}" data-sep=";">Semicolon (;)</button>
+                        </div>
+                      </div>`
+                    : ''
+                }
+              </div>`
+            : ''
+        }
+      </section>
+
+      ${mainContent}
+    </main>
+
+    ${renderFormulaModal()}
+    ${renderCommandPalette()}
+    ${state.toast ? `<div class="toast">${escapeHtml(state.toast)}</div>` : ''}
+  `;
+
+  // Restore focus to active input if user was typing
+  if (activeElId === 'main-search' || activeElId === 'cmd-input' || activeElId === 'sandbox-formula') {
+    const el = document.getElementById(activeElId);
+    if (el) {
+      el.focus();
+      if (typeof selStart === 'number') el.setSelectionRange(selStart, selStart);
+    }
+  } else if (document.activeElement?.dataset?.sbR !== undefined) {
+    // handled below via change/blur or keep simple
+  }
+}
+
+// Event delegation
+document.addEventListener('click', (e) => {
+  const target = e.target.closest('button, [data-close-modal], [data-close-cmd]');
+  if (!target) return;
+
+  if (target.dataset.os) {
+    state.os = target.dataset.os;
+    state.compareAll = false;
+    localStorage.setItem(STORAGE_KEYS.os, state.os);
+    render();
+  } else if (target.id === 'compare-toggle') {
+    state.compareAll = !state.compareAll;
+    if (state.compareAll) state.tab = 'shortcuts';
+    render();
+  } else if (target.dataset.tab) {
+    state.tab = target.dataset.tab;
+    render();
+  } else if (target.dataset.cat) {
+    if (state.tab === 'shortcuts') state.shortcutCategory = target.dataset.cat;
+    else state.formulaCategory = target.dataset.cat;
+    render();
+  } else if (target.dataset.sep) {
+    state.separator = target.dataset.sep;
+    localStorage.setItem(STORAGE_KEYS.separator, state.separator);
+    render();
+  } else if (target.id === 'theme-toggle') {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    localStorage.setItem(STORAGE_KEYS.theme, state.theme);
+    document.documentElement.classList.toggle('dark', state.theme === 'dark');
+    render();
+  } else if (target.dataset.favShortcut) {
+    const id = target.dataset.favShortcut;
+    if (state.favShortcuts.has(id)) state.favShortcuts.delete(id);
+    else state.favShortcuts.add(id);
+    saveSet(STORAGE_KEYS.favShortcuts, state.favShortcuts);
+    render();
+  } else if (target.dataset.favFormula) {
+    const name = target.dataset.favFormula;
+    if (state.favFormulas.has(name)) state.favFormulas.delete(name);
+    else state.favFormulas.add(name);
+    saveSet(STORAGE_KEYS.favFormulas, state.favFormulas);
+    render();
+  } else if (target.dataset.copy) {
+    copyText(target.dataset.copy);
+  } else if (target.dataset.openFormula) {
+    state.cmdOpen = false;
+    state.selectedFormula = target.dataset.openFormula;
+    render();
+  } else if (target.dataset.jumpShortcut) {
+    state.tab = 'shortcuts';
+    state.shortcutCategory = 'All';
+    state.query = target.dataset.jumpShortcut;
+    render();
+  } else if (target.dataset.cmdShortcut) {
+    state.cmdOpen = false;
+    state.tab = 'shortcuts';
+    state.shortcutCategory = 'All';
+    state.query = target.dataset.cmdShortcut;
+    render();
+  } else if (target.id === 'cmd-open-btn') {
+    state.cmdOpen = true;
+    state.cmdQuery = '';
+    render();
+    setTimeout(() => document.getElementById('cmd-input')?.focus(), 0);
+  } else if (target.dataset.closeModal && e.target === target) {
+    state.selectedFormula = null;
+    render();
+  } else if (target.dataset.closeCmd && e.target === target) {
+    state.cmdOpen = false;
+    render();
+  } else if (target.id === 'print-btn') {
+    window.print();
+  } else if (target.id === 'trainer-reveal') {
+    state.trainer.revealed = true;
+    render();
+  } else if (target.id === 'trainer-next') {
+    const t = state.trainer;
+    t.index = (t.index + 1) % t.pool.length;
+    t.revealed = false;
+    t.feedback = null;
+    t.pressedKeys = [];
+    render();
+    setTimeout(() => document.getElementById('trainer-capture')?.focus(), 0);
+  } else if (target.dataset.sbPreset) {
+    state.sandbox.formula = target.dataset.sbPreset;
+    render();
+  }
+});
+
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'lang-select') {
+    state.lang = e.target.value;
+    localStorage.setItem(STORAGE_KEYS.lang, state.lang);
+    render();
+  } else if (e.target.id === 'trainer-cat') {
+    state.trainer.category = e.target.value;
+    state.trainer.pool = buildPool(SHORTCUTS, e.target.value);
+    state.trainer.index = 0;
+    state.trainer.revealed = false;
+    state.trainer.feedback = null;
+    state.trainer.pressedKeys = [];
+    render();
+  } else if (e.target.dataset.sbR !== undefined) {
+    const r = Number(e.target.dataset.sbR);
+    const c = Number(e.target.dataset.sbC);
+    state.sandbox.grid[r][c] = e.target.value;
+    render();
+  }
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'main-search') {
+    state.query = e.target.value;
+    render();
+  } else if (e.target.id === 'cmd-input') {
+    state.cmdQuery = e.target.value;
+    render();
+  } else if (e.target.id === 'sandbox-formula') {
+    state.sandbox.formula = e.target.value;
+    render();
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (state.tab === 'trainer' && document.activeElement?.id === 'trainer-capture') {
+    const keys = normalizeKeyboardEvent(e);
+    if (keys.length) {
+      e.preventDefault();
+      const t = state.trainer;
+      t.pressedKeys = keys;
+      const current = t.pool[t.index];
+      const binding = current?.bindings[state.os];
+      if (binding && binding.supported) {
+        const hasNonMod = keys.some((k) => !['Cmd', 'Ctrl', 'Alt', 'Shift'].includes(k));
+        if (hasNonMod) {
+          t.attempts++;
+          if (matchesBinding(keys, binding.keys)) {
+            t.score++;
+            t.streak++;
+            if (t.streak > t.bestStreak) t.bestStreak = t.streak;
+            t.feedback = { ok: true, text: 'Correct! Great muscle memory.' };
+            t.revealed = true;
+          } else {
+            t.streak = 0;
+            t.feedback = { ok: false, text: 'Not quite — try again or click Reveal Answer.' };
+          }
+        }
+      }
+      render();
+      document.getElementById('trainer-capture')?.focus();
+    }
+    return;
+  }
+
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    state.cmdOpen = !state.cmdOpen;
+    state.cmdQuery = '';
+    render();
+    if (state.cmdOpen) {
+      setTimeout(() => document.getElementById('cmd-input')?.focus(), 0);
+    }
+  } else if (e.key === 'Escape') {
+    if (state.cmdOpen || state.selectedFormula) {
+      state.cmdOpen = false;
+      state.selectedFormula = null;
+      render();
+    }
+  }
+});
+
+render();
