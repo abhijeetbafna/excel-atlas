@@ -1,5 +1,6 @@
 import { SHORTCUTS, SHORTCUT_CATEGORIES } from '../data/shortcuts.js';
 import { FORMULAS, FORMULA_CATEGORIES } from '../data/formulas.js';
+import { EXCEL_ERRORS } from '../data/errors.js';
 import { LANGUAGES, getLocalizedFormulaName } from '../data/locales.js';
 import { searchShortcuts, searchFormulas } from './search.js';
 import {
@@ -278,6 +279,33 @@ function renderFormulaCard(item) {
   `;
 }
 
+function renderErrorCard(err) {
+  const causesHtml = err.causes.map((c) => `<li>${escapeHtml(c)}</li>`).join('');
+  const fixesHtml = err.fixes.map((f) => `<li>${escapeHtml(f)}</li>`).join('');
+  const linksHtml = (err.relatedFormulas || [])
+    .map((f) => `<button class="link-chip" data-open-formula="${escapeHtml(f)}">fx ${escapeHtml(f)}</button>`)
+    .join('');
+
+  return `
+    <article class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title" style="font-family:monospace;color:var(--danger-text)">${escapeHtml(err.code)} — ${escapeHtml(err.title)}</h3>
+          <span class="tag" style="margin-top:4px;display:inline-block">${escapeHtml(err.severity)}</span>
+        </div>
+      </div>
+      <p class="card-desc">${escapeHtml(err.meaning)}</p>
+      <div style="font-size:12.5px">
+        <strong>Common Causes:</strong>
+        <ul style="margin:4px 0 8px;padding-left:18px;color:var(--text-muted)">${causesHtml}</ul>
+        <strong>How to Fix:</strong>
+        <ul style="margin:4px 0 0;padding-left:18px;color:var(--accent)">${fixesHtml}</ul>
+      </div>
+      ${linksHtml ? `<div class="card-meta" style="margin-top:auto;padding-top:6px">${linksHtml}</div>` : ''}
+    </article>
+  `;
+}
+
 function renderFormulaModal() {
   if (!state.selectedFormula) return '';
   const item = FORMULAS.find((f) => f.name === state.selectedFormula);
@@ -434,6 +462,16 @@ function render() {
     } else {
       mainContent = `<div class="grid">${filteredFormulas.map(renderFormulaCard).join('')}</div>`;
     }
+  } else if (state.tab === 'errors') {
+    const q = state.query.trim().toLowerCase();
+    const errs = q
+      ? EXCEL_ERRORS.filter((er) =>
+          [er.code, er.title, er.meaning, ...er.causes, ...er.fixes].join(' ').toLowerCase().includes(q)
+        )
+      : EXCEL_ERRORS;
+    mainContent = errs.length
+      ? `<div class="grid">${errs.map(renderErrorCard).join('')}</div>`
+      : `<div class="empty-state">No error codes match "<strong>${escapeHtml(state.query)}</strong>".</div>`;
   } else if (state.tab === 'trainer') {
     mainContent = renderTrainerView(state.trainer, state.os, SHORTCUT_CATEGORIES, renderKeyCombo, escapeHtml);
   } else if (state.tab === 'sandbox') {
@@ -499,6 +537,9 @@ function render() {
             <button class="tab-btn ${state.tab === 'formulas' ? 'active' : ''}" data-tab="formulas">
               𝑓𝑥 Formulas <span class="badge-count">${FORMULAS.length}</span>
             </button>
+            <button class="tab-btn ${state.tab === 'errors' ? 'active' : ''}" data-tab="errors">
+              ⚠️ Errors <span class="badge-count">${EXCEL_ERRORS.length}</span>
+            </button>
             <button class="tab-btn ${state.tab === 'trainer' ? 'active' : ''}" data-tab="trainer">
               🎯 Trainer
             </button>
@@ -511,14 +552,14 @@ function render() {
           </nav>
 
           ${
-            state.tab === 'shortcuts' || state.tab === 'formulas'
+            state.tab === 'shortcuts' || state.tab === 'formulas' || state.tab === 'errors'
               ? `<div class="search-box">
                   <span class="search-icon">🔍</span>
                   <input
                     id="main-search"
                     type="text"
                     class="search-input"
-                    placeholder="Filter ${state.tab}... (e.g. ${state.tab === 'shortcuts' ? 'paste values, F4, freeze' : 'XLOOKUP, dynamic array, sum'})"
+                    placeholder="Filter ${state.tab}... (e.g. ${state.tab === 'shortcuts' ? 'autofit row, paste values, F4' : state.tab === 'errors' ? '#SPILL!, #N/A, VLOOKUP' : 'XLOOKUP, SUMIF, dynamic array'})"
                     value="${escapeHtml(state.query)}"
                   />
                   <span class="search-kbd-hint">${state.os === 'mac' ? '⌘K' : 'Ctrl+K'}</span>

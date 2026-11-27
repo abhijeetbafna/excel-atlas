@@ -1400,4 +1400,480 @@ export const FORMULAS = [
       },
     ],
   },
+
+  // --- PHASE 4A EXPANSION: MODERN 365 & CLASSIC ESSENTIALS ---
+  {
+    name: 'LAMBDA',
+    category: 'Logical',
+    minVersion: '365',
+    summary: 'Creates a custom, reusable function in Excel without VBA/macros using standard formula syntax.',
+    syntaxArgs: ['[parameter1]', '...', 'calculation'],
+    argDescriptions: [
+      { arg: '[parameter1]', desc: 'Input variable name passed into the function.' },
+      { arg: 'calculation', desc: 'Formula expression executed using the parameters.' },
+    ],
+    examples: [
+      {
+        title: 'Test a margin % LAMBDA inline',
+        formulaArgs: ['rev', 'cost', '(rev-cost)/rev'],
+        result: '0.35',
+        explanation: 'Define in Name Manager as Margin, then call =Margin(B2, C2).',
+      },
+    ],
+  },
+  {
+    name: 'TEXTBEFORE',
+    category: 'Text',
+    minVersion: '365',
+    summary: 'Extracts all text that occurs before a specified delimiter.',
+    syntaxArgs: ['text', 'delimiter', '[instance_num]', '[match_mode]'],
+    argDescriptions: [
+      { arg: 'text', desc: 'Source text string.' },
+      { arg: 'delimiter', desc: 'Character or substring to stop before.' },
+    ],
+    examples: [
+      {
+        title: 'Extract username before @ in email',
+        formulaArgs: ['A2', '"@"'],
+        result: '"jane.doe"',
+        explanation: 'Much cleaner than LEFT(A2, FIND("@", A2)-1).',
+      },
+    ],
+  },
+  {
+    name: 'TEXTAFTER',
+    category: 'Text',
+    minVersion: '365',
+    summary: 'Extracts all text that occurs after a specified delimiter.',
+    syntaxArgs: ['text', 'delimiter', '[instance_num]', '[match_mode]'],
+    argDescriptions: [
+      { arg: 'text', desc: 'Source text string.' },
+      { arg: 'delimiter', desc: 'Character or substring to start after.' },
+    ],
+    examples: [
+      {
+        title: 'Extract domain after @ in email',
+        formulaArgs: ['A2', '"@"'],
+        result: '"company.com"',
+        explanation: 'Returns everything after "@".',
+      },
+    ],
+  },
+  {
+    name: 'HSTACK',
+    category: 'Dynamic Arrays',
+    minVersion: '365',
+    summary: 'Appends multiple ranges or arrays horizontally side-by-side.',
+    syntaxArgs: ['array1', '[array2]', '...'],
+    argDescriptions: [
+      { arg: 'array1', desc: 'Leftmost range.' },
+      { arg: '[array2]', desc: 'Range to place to the right of array1.' },
+    ],
+    examples: [
+      {
+        title: 'Combine Product and Sales columns',
+        formulaArgs: ['A2:A10', 'D2:D10'],
+        result: '2-column array',
+        explanation: 'Combines non-adjacent columns into one spilled table.',
+      },
+    ],
+  },
+  {
+    name: 'TAKE',
+    category: 'Dynamic Arrays',
+    minVersion: '365',
+    summary: 'Returns a specified number of contiguous rows or columns from the start or end of an array.',
+    syntaxArgs: ['array', 'rows', '[columns]'],
+    argDescriptions: [
+      { arg: 'array', desc: 'Source range or array.' },
+      { arg: 'rows', desc: 'Positive = from top; negative = from bottom.' },
+    ],
+    examples: [
+      {
+        title: 'Top 5 rows of a sorted table',
+        formulaArgs: ['SORT(A2:D50, 3, -1)', '5'],
+        result: 'Top 5 rows',
+        explanation: 'Use -5 to get the bottom 5 rows.',
+      },
+    ],
+  },
+  {
+    name: 'DROP',
+    category: 'Dynamic Arrays',
+    minVersion: '365',
+    summary: 'Excludes a specified number of rows or columns from the start or end of an array.',
+    syntaxArgs: ['array', 'rows', '[columns]'],
+    argDescriptions: [
+      { arg: 'array', desc: 'Source range or array.' },
+      { arg: 'rows', desc: 'Positive = drop from top; negative = drop from bottom.' },
+    ],
+    examples: [
+      {
+        title: 'Skip header row of a table',
+        formulaArgs: ['A1:D50', '1'],
+        result: 'Data rows only',
+        explanation: 'Useful before VSTACK when combining sheets with headers.',
+      },
+    ],
+  },
+  {
+    name: 'TOCOL',
+    category: 'Dynamic Arrays',
+    minVersion: '365',
+    summary: 'Transforms a 2D range/grid into a single vertical column.',
+    syntaxArgs: ['array', '[ignore]', '[scan_by_column]'],
+    argDescriptions: [
+      { arg: 'array', desc: '2D range to flatten.' },
+      { arg: '[ignore]', desc: '0 = Keep all, 1 = Ignore blanks, 2 = Ignore errors, 3 = Ignore both.' },
+    ],
+    examples: [
+      {
+        title: 'Flatten a grid ignoring blanks',
+        formulaArgs: ['A2:D10', '1'],
+        result: 'Single column list',
+        explanation: 'Great for feeding multi-column tags into UNIQUE().',
+      },
+    ],
+  },
+  {
+    name: 'SUMPRODUCT',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Multiplies corresponding elements in arrays and returns the sum of those products (great for weighted averages).',
+    syntaxArgs: ['array1', '[array2]', '...'],
+    argDescriptions: [
+      { arg: 'array1', desc: 'First range of numbers.' },
+      { arg: '[array2]', desc: 'Second range of matching dimensions.' },
+    ],
+    examples: [
+      {
+        title: 'Total revenue from Qty * Price without helper column',
+        formulaArgs: ['B2:B50', 'C2:C50'],
+        result: '24,600',
+        explanation: 'Multiplies each row’s Qty by Price and sums the total.',
+      },
+    ],
+  },
+  {
+    name: 'AGGREGATE',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Applies an aggregate function (SUM, AVERAGE, LARGE, etc.) with options to ignore hidden rows AND errors.',
+    syntaxArgs: ['function_num', 'options', 'ref1', '[k]'],
+    argDescriptions: [
+      { arg: 'function_num', desc: '9 = SUM, 1 = AVERAGE, 14 = LARGE, 15 = SMALL.' },
+      { arg: 'options', desc: '6 = Ignore error values; 7 = Ignore hidden rows and errors.' },
+      { arg: 'ref1', desc: 'Range to aggregate.' },
+    ],
+    examples: [
+      {
+        title: 'Sum range while ignoring #N/A or #DIV/0! errors',
+        formulaArgs: ['9', '6', 'C2:C100'],
+        result: '15,200',
+        explanation: 'Prevents a single error cell from breaking your total.',
+      },
+    ],
+  },
+  {
+    name: 'COUNTBLANK',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Counts the number of empty cells in a specified range.',
+    syntaxArgs: ['range'],
+    argDescriptions: [
+      { arg: 'range', desc: 'Range to check for blanks.' },
+    ],
+    examples: [
+      {
+        title: 'Count missing entries',
+        formulaArgs: ['B2:B100'],
+        result: '4',
+        explanation: 'Counts empty cells (including cells returning "").',
+      },
+    ],
+  },
+  {
+    name: 'AVERAGEIFS',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Averages cells that meet multiple conditions.',
+    syntaxArgs: ['average_range', 'criteria_range1', 'criteria1', '...'],
+    argDescriptions: [
+      { arg: 'average_range', desc: 'Numeric range to average.' },
+      { arg: 'criteria_range1', desc: 'First criteria range.' },
+      { arg: 'criteria1', desc: 'First condition.' },
+    ],
+    examples: [
+      {
+        title: 'Average sales in West over $100',
+        formulaArgs: ['C2:C100', 'B2:B100', '"West"', 'C2:C100', '">100"'],
+        result: '720',
+        explanation: 'Note average_range comes first.',
+      },
+    ],
+  },
+  {
+    name: 'MINIFS',
+    category: 'Math & Stats',
+    minVersion: '2019',
+    summary: 'Returns the minimum value among cells specified by one or more criteria.',
+    syntaxArgs: ['min_range', 'criteria_range1', 'criteria1', '...'],
+    argDescriptions: [
+      { arg: 'min_range', desc: 'Numeric range to find the minimum in.' },
+      { arg: 'criteria_range1', desc: 'Criteria range.' },
+      { arg: 'criteria1', desc: 'Condition.' },
+    ],
+    examples: [
+      {
+        title: 'Lowest price in Electronics',
+        formulaArgs: ['C2:C100', 'B2:B100', '"Electronics"'],
+        result: '19.99',
+        explanation: 'Finds the smallest value in C matching "Electronics" in B.',
+      },
+    ],
+  },
+  {
+    name: 'INT',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Rounds a number down to the nearest integer.',
+    syntaxArgs: ['number'],
+    argDescriptions: [
+      { arg: 'number', desc: 'Numeric value.' },
+    ],
+    examples: [
+      {
+        title: 'Extract whole integer part',
+        formulaArgs: ['8.9'],
+        result: '8',
+        explanation: 'Always rounds down toward negative infinity.',
+      },
+    ],
+  },
+  {
+    name: 'SQRT',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Returns the positive square root of a number.',
+    syntaxArgs: ['number'],
+    argDescriptions: [
+      { arg: 'number', desc: 'Non-negative number.' },
+    ],
+    examples: [
+      {
+        title: 'Square root of 144',
+        formulaArgs: ['144'],
+        result: '12',
+        explanation: 'Returns #NUM! for negative numbers.',
+      },
+    ],
+  },
+  {
+    name: 'POWER',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Returns the result of a number raised to a power.',
+    syntaxArgs: ['number', 'power'],
+    argDescriptions: [
+      { arg: 'number', desc: 'Base number.' },
+      { arg: 'power', desc: 'Exponent.' },
+    ],
+    examples: [
+      {
+        title: 'Calculate 2 to the 8th power',
+        formulaArgs: ['2', '8'],
+        result: '256',
+        explanation: 'Equivalent to =2^8.',
+      },
+    ],
+  },
+  {
+    name: 'DATEDIF',
+    category: 'Date & Time',
+    minVersion: 'All',
+    summary: 'Calculates the number of days, months, or complete years between two dates.',
+    syntaxArgs: ['start_date', 'end_date', 'unit'],
+    argDescriptions: [
+      { arg: 'start_date', desc: 'Earlier date.' },
+      { arg: 'end_date', desc: 'Later date.' },
+      { arg: 'unit', desc: '"Y" = years, "M" = months, "D" = days.' },
+    ],
+    examples: [
+      {
+        title: 'Calculate age or tenure in years',
+        formulaArgs: ['A2', 'TODAY()', '"Y"'],
+        result: '5',
+        explanation: 'Note: DATEDIF does not appear in Excel autocomplete, but works in all versions.',
+      },
+    ],
+  },
+  {
+    name: 'WEEKDAY',
+    category: 'Date & Time',
+    minVersion: 'All',
+    summary: 'Returns the day of the week as a number (1 to 7) for a given date.',
+    syntaxArgs: ['serial_number', '[return_type]'],
+    argDescriptions: [
+      { arg: 'serial_number', desc: 'Date cell.' },
+      { arg: '[return_type]', desc: '1 = Sun–Sat (default), 2 = Mon (1) – Sun (7).' },
+    ],
+    examples: [
+      {
+        title: 'Check if date is a weekend (Mon=1..Sun=7)',
+        formulaArgs: ['A2', '2'],
+        result: '5',
+        explanation: 'Use =WEEKDAY(A2, 2)>5 to flag Saturday/Sunday.',
+      },
+    ],
+  },
+  {
+    name: 'SEARCH',
+    category: 'Text',
+    minVersion: 'All',
+    summary: 'Finds the position of a substring inside text (case-insensitive, supports wildcards * and ?).',
+    syntaxArgs: ['find_text', 'within_text', '[start_num]'],
+    argDescriptions: [
+      { arg: 'find_text', desc: 'Substring to search for.' },
+      { arg: 'within_text', desc: 'Text to search inside.' },
+    ],
+    examples: [
+      {
+        title: 'Case-insensitive position lookup',
+        formulaArgs: ['"excel"', '"Microsoft Excel"'],
+        result: '11',
+        explanation: 'Unlike FIND(), SEARCH() ignores uppercase/lowercase.',
+      },
+    ],
+  },
+  {
+    name: 'VALUE',
+    category: 'Text',
+    minVersion: 'All',
+    summary: 'Converts a text string that represents a number into an actual numeric value.',
+    syntaxArgs: ['text'],
+    argDescriptions: [
+      { arg: 'text', desc: 'Text string containing digits/number.' },
+    ],
+    examples: [
+      {
+        title: 'Convert text "1250" to number 1250',
+        formulaArgs: ['A2'],
+        result: '1250',
+        explanation: 'Fixes #N/A or SUM() skipping numbers imported as text.',
+      },
+    ],
+  },
+  {
+    name: 'REPT',
+    category: 'Text',
+    minVersion: 'All',
+    summary: 'Repeats a text string a given number of times (great for quick in-cell bar charts).',
+    syntaxArgs: ['text', 'number_times'],
+    argDescriptions: [
+      { arg: 'text', desc: 'Character or text to repeat.' },
+      { arg: 'number_times', desc: 'Number of repetitions.' },
+    ],
+    examples: [
+      {
+        title: 'In-cell progress bar',
+        formulaArgs: ['"█"', '5'],
+        result: '"█████"',
+        explanation: 'Creates lightweight visual sparkbars inside cells.',
+      },
+    ],
+  },
+  {
+    name: 'ISERROR',
+    category: 'Logical',
+    minVersion: 'All',
+    summary: 'Returns TRUE if a cell or expression evaluates to any Excel error (#N/A, #VALUE!, #DIV/0!, etc.).',
+    syntaxArgs: ['value'],
+    argDescriptions: [
+      { arg: 'value', desc: 'Cell or expression to test.' },
+    ],
+    examples: [
+      {
+        title: 'Flag rows with formula errors',
+        formulaArgs: ['A2'],
+        result: 'TRUE',
+        explanation: 'Use IFERROR() if you want to return a fallback value directly.',
+      },
+    ],
+  },
+  {
+    name: 'ROWS',
+    category: 'Lookup & Reference',
+    minVersion: 'All',
+    summary: 'Returns the number of rows in a reference or array.',
+    syntaxArgs: ['array'],
+    argDescriptions: [
+      { arg: 'array', desc: 'Range or array.' },
+    ],
+    examples: [
+      {
+        title: 'Count rows in a table range',
+        formulaArgs: ['A2:D50'],
+        result: '49',
+        explanation: 'Useful for dynamic row indexing.',
+      },
+    ],
+  },
+  {
+    name: 'COLUMNS',
+    category: 'Lookup & Reference',
+    minVersion: 'All',
+    summary: 'Returns the number of columns in a reference or array.',
+    syntaxArgs: ['array'],
+    argDescriptions: [
+      { arg: 'array', desc: 'Range or array.' },
+    ],
+    examples: [
+      {
+        title: 'Count columns in a table range',
+        formulaArgs: ['A1:G10'],
+        result: '7',
+        explanation: 'Useful for dynamic VLOOKUP column indices.',
+      },
+    ],
+  },
+  {
+    name: 'FV',
+    category: 'Financial',
+    minVersion: 'All',
+    summary: 'Calculates the Future Value of an investment based on periodic, constant payments and a constant interest rate.',
+    syntaxArgs: ['rate', 'nper', 'pmt', '[pv]', '[type]'],
+    argDescriptions: [
+      { arg: 'rate', desc: 'Interest rate per period.' },
+      { arg: 'nper', desc: 'Total number of payment periods.' },
+      { arg: 'pmt', desc: 'Payment made each period (negative for cash outflow).' },
+    ],
+    examples: [
+      {
+        title: '10-year savings at 7% annual ($500/mo)',
+        formulaArgs: ['7%/12', '10*12', '-500'],
+        result: '$86,542.40',
+        explanation: 'Enter pmt as negative to get a positive future balance.',
+      },
+    ],
+  },
+  {
+    name: 'PV',
+    category: 'Financial',
+    minVersion: 'All',
+    summary: 'Calculates the Present Value of a loan or investment based on a constant interest rate and future payments.',
+    syntaxArgs: ['rate', 'nper', 'pmt', '[fv]', '[type]'],
+    argDescriptions: [
+      { arg: 'rate', desc: 'Discount/interest rate per period.' },
+      { arg: 'nper', desc: 'Total periods.' },
+      { arg: 'pmt', desc: 'Payment per period.' },
+    ],
+    examples: [
+      {
+        title: 'Max loan affordable at $1,500/mo for 5 yrs at 6%',
+        formulaArgs: ['6%/12', '5*12', '-1500'],
+        result: '$77,588.34',
+        explanation: 'Returns the present lump-sum value.',
+      },
+    ],
+  },
 ];
