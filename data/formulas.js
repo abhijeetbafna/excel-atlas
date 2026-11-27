@@ -915,4 +915,489 @@ export const FORMULAS = [
       },
     ],
   },
+
+  // --- BASIC & ESSENTIAL FORMULAS ---
+  {
+    name: 'SUMIF',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Sums cells in a range that meet a single condition.',
+    syntaxArgs: ['range', 'criteria', '[sum_range]'],
+    argDescriptions: [
+      { arg: 'range', desc: 'Range to evaluate against criteria.' },
+      { arg: 'criteria', desc: 'Condition (e.g., "East", ">100").' },
+      { arg: '[sum_range]', desc: 'Optional range to sum (defaults to range).' },
+    ],
+    examples: [
+      {
+        title: 'Sum sales for East region',
+        formulaArgs: ['B2:B50', '"East"', 'C2:C50'],
+        result: '4,850',
+        explanation: 'Sums C2:C50 wherever B2:B50 equals "East".',
+      },
+    ],
+  },
+  {
+    name: 'COUNTIF',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Counts the number of cells within a range that meet a single condition.',
+    syntaxArgs: ['range', 'criteria'],
+    argDescriptions: [
+      { arg: 'range', desc: 'Range of cells to count.' },
+      { arg: 'criteria', desc: 'Condition (e.g., ">50", "Completed").' },
+    ],
+    examples: [
+      {
+        title: 'Count orders over $500',
+        formulaArgs: ['C2:C100', '">500"'],
+        result: '18',
+        explanation: 'Counts cells in C2:C100 greater than 500.',
+      },
+    ],
+  },
+  {
+    name: 'AVERAGEIF',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Calculates the average of cells in a range that meet a single condition.',
+    syntaxArgs: ['range', 'criteria', '[average_range]'],
+    argDescriptions: [
+      { arg: 'range', desc: 'Range to test against criteria.' },
+      { arg: 'criteria', desc: 'Condition to match.' },
+      { arg: '[average_range]', desc: 'Cells to average (defaults to range).' },
+    ],
+    examples: [
+      {
+        title: 'Average West region sales',
+        formulaArgs: ['B2:B50', '"West"', 'C2:C50'],
+        result: '625.00',
+        explanation: 'Averages C2:C50 where column B is "West".',
+      },
+    ],
+  },
+  {
+    name: 'MIN',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Returns the smallest numeric value in a set of values or range.',
+    syntaxArgs: ['number1', '[number2]', '...'],
+    argDescriptions: [
+      { arg: 'number1', desc: 'First number or range.' },
+    ],
+    examples: [
+      {
+        title: 'Lowest price in range',
+        formulaArgs: ['C2:C100'],
+        result: '12.50',
+        explanation: 'Ignores text and empty cells.',
+      },
+    ],
+  },
+  {
+    name: 'MAX',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Returns the largest numeric value in a set of values or range.',
+    syntaxArgs: ['number1', '[number2]', '...'],
+    argDescriptions: [
+      { arg: 'number1', desc: 'First number or range.' },
+    ],
+    examples: [
+      {
+        title: 'Highest score in range',
+        formulaArgs: ['C2:C100'],
+        result: '98.5',
+        explanation: 'Ignores text and empty cells.',
+      },
+    ],
+  },
+  {
+    name: 'ABS',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Returns the absolute (non-negative) value of a number.',
+    syntaxArgs: ['number'],
+    argDescriptions: [
+      { arg: 'number', desc: 'Numeric value or cell reference.' },
+    ],
+    examples: [
+      {
+        title: 'Absolute variance',
+        formulaArgs: ['A2-B2'],
+        result: '150',
+        explanation: 'Converts -150 to 150.',
+      },
+    ],
+  },
+  {
+    name: 'MOD',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Returns the remainder after a number is divided by a divisor.',
+    syntaxArgs: ['number', 'divisor'],
+    argDescriptions: [
+      { arg: 'number', desc: 'Dividend.' },
+      { arg: 'divisor', desc: 'Divisor.' },
+    ],
+    examples: [
+      {
+        title: 'Check if row/number is even',
+        formulaArgs: ['A2', '2'],
+        result: '0',
+        explanation: 'Returns 0 for even numbers, 1 for odd numbers.',
+      },
+    ],
+  },
+  {
+    name: 'RANDBETWEEN',
+    category: 'Math & Stats',
+    minVersion: 'All',
+    summary: 'Generates a random integer between the bottom and top bounds (inclusive).',
+    syntaxArgs: ['bottom', 'top'],
+    argDescriptions: [
+      { arg: 'bottom', desc: 'Smallest integer.' },
+      { arg: 'top', desc: 'Largest integer.' },
+    ],
+    examples: [
+      {
+        title: 'Random test score 1–100',
+        formulaArgs: ['1', '100'],
+        result: '73',
+        explanation: 'Recalculates on every edit; paste values to freeze.',
+      },
+    ],
+  },
+  {
+    name: 'HLOOKUP',
+    category: 'Lookup & Reference',
+    minVersion: 'All',
+    summary: 'Searches the top row of a table and returns a value in the same column from a specified row.',
+    syntaxArgs: ['lookup_value', 'table_array', 'row_index_num', '[range_lookup]'],
+    argDescriptions: [
+      { arg: 'lookup_value', desc: 'Value to find in row 1 of table_array.' },
+      { arg: 'table_array', desc: 'Table range.' },
+      { arg: 'row_index_num', desc: '1-based row number to return.' },
+      { arg: '[range_lookup]', desc: 'FALSE for exact match.' },
+    ],
+    examples: [
+      {
+        title: 'Horizontal quarter lookup',
+        formulaArgs: ['"Q3"', 'A1:E4', '3', 'FALSE'],
+        result: '4,200',
+        explanation: 'Use XLOOKUP instead in Excel 365 for both vertical and horizontal lookups.',
+      },
+    ],
+  },
+  {
+    name: 'OFFSET',
+    category: 'Lookup & Reference',
+    minVersion: 'All',
+    summary: 'Returns a reference to a range that is a specified number of rows and columns from a starting cell.',
+    syntaxArgs: ['reference', 'rows', 'cols', '[height]', '[width]'],
+    argDescriptions: [
+      { arg: 'reference', desc: 'Starting cell or range.' },
+      { arg: 'rows', desc: 'Rows to move down (negative = up).' },
+      { arg: 'cols', desc: 'Columns to move right (negative = left).' },
+    ],
+    examples: [
+      {
+        title: 'Value 2 rows below and 1 column right of A1',
+        formulaArgs: ['A1', '2', '1'],
+        result: 'Cell B3 value',
+        explanation: 'Useful for dynamic rolling ranges, though volatile on large sheets.',
+      },
+    ],
+  },
+  {
+    name: 'ROW',
+    category: 'Lookup & Reference',
+    minVersion: 'All',
+    summary: 'Returns the row number of a cell reference (or the current cell if omitted).',
+    syntaxArgs: ['[reference]'],
+    argDescriptions: [
+      { arg: '[reference]', desc: 'Optional cell or range.' },
+    ],
+    examples: [
+      {
+        title: 'Auto-number rows starting at 1',
+        formulaArgs: [],
+        result: '1',
+        explanation: 'Write =ROW()-1 in row 2 for a sequential ID.',
+      },
+    ],
+  },
+  {
+    name: 'COLUMN',
+    category: 'Lookup & Reference',
+    minVersion: 'All',
+    summary: 'Returns the column number of a reference (A=1, B=2, etc.).',
+    syntaxArgs: ['[reference]'],
+    argDescriptions: [
+      { arg: '[reference]', desc: 'Optional cell or range.' },
+    ],
+    examples: [
+      {
+        title: 'Get column index of D1',
+        formulaArgs: ['D1'],
+        result: '4',
+        explanation: 'Helpful inside VLOOKUP col_index_num when dragging across columns.',
+      },
+    ],
+  },
+  {
+    name: 'NOT',
+    category: 'Logical',
+    minVersion: 'All',
+    summary: 'Reverses a boolean value: TRUE becomes FALSE, and FALSE becomes TRUE.',
+    syntaxArgs: ['logical'],
+    argDescriptions: [
+      { arg: 'logical', desc: 'Expression that evaluates to TRUE or FALSE.' },
+    ],
+    examples: [
+      {
+        title: 'Check cell is not empty',
+        formulaArgs: ['ISBLANK(A2)'],
+        result: 'TRUE',
+        explanation: 'Returns TRUE when A2 has content.',
+      },
+    ],
+  },
+  {
+    name: 'ISBLANK',
+    category: 'Logical',
+    minVersion: 'All',
+    summary: 'Returns TRUE if the referenced cell is completely empty.',
+    syntaxArgs: ['value'],
+    argDescriptions: [
+      { arg: 'value', desc: 'Cell reference to check.' },
+    ],
+    examples: [
+      {
+        title: 'Leave output blank if input is empty',
+        formulaArgs: ['A2'],
+        result: 'FALSE',
+        explanation: 'Commonly used in =IF(ISBLANK(A2), "", A2*2).',
+      },
+    ],
+  },
+  {
+    name: 'ISNUMBER',
+    category: 'Logical',
+    minVersion: 'All',
+    summary: 'Returns TRUE if the value is a number (including dates/times in Excel).',
+    syntaxArgs: ['value'],
+    argDescriptions: [
+      { arg: 'value', desc: 'Cell or expression to test.' },
+    ],
+    examples: [
+      {
+        title: 'Check if text contains a substring',
+        formulaArgs: ['SEARCH("pro", A2)'],
+        result: 'TRUE',
+        explanation: 'Pairing ISNUMBER(SEARCH(...)) is the classic way to do case-insensitive "contains" checks.',
+      },
+    ],
+  },
+  {
+    name: 'LEN',
+    category: 'Text',
+    minVersion: 'All',
+    summary: 'Returns the total number of characters in a text string (including spaces).',
+    syntaxArgs: ['text'],
+    argDescriptions: [
+      { arg: 'text', desc: 'Text string or cell.' },
+    ],
+    examples: [
+      {
+        title: 'Check character count',
+        formulaArgs: ['A2'],
+        result: '11',
+        explanation: 'Useful for validating IDs, zip codes, or character limits.',
+      },
+    ],
+  },
+  {
+    name: 'LOWER',
+    category: 'Text',
+    minVersion: 'All',
+    summary: 'Converts all uppercase letters in a text string to lowercase.',
+    syntaxArgs: ['text'],
+    argDescriptions: [
+      { arg: 'text', desc: 'Text to convert.' },
+    ],
+    examples: [
+      {
+        title: 'Normalize email address',
+        formulaArgs: ['A2'],
+        result: '"user@example.com"',
+        explanation: 'Standardizes mixed-case emails.',
+      },
+    ],
+  },
+  {
+    name: 'UPPER',
+    category: 'Text',
+    minVersion: 'All',
+    summary: 'Converts all lowercase letters in a text string to uppercase.',
+    syntaxArgs: ['text'],
+    argDescriptions: [
+      { arg: 'text', desc: 'Text to convert.' },
+    ],
+    examples: [
+      {
+        title: 'Standardize SKU code',
+        formulaArgs: ['A2'],
+        result: '"SKU-104"',
+        explanation: 'Turns "sku-104" into "SKU-104".',
+      },
+    ],
+  },
+  {
+    name: 'PROPER',
+    category: 'Text',
+    minVersion: 'All',
+    summary: 'Capitalizes the first letter of each word in a text string (Title Case).',
+    syntaxArgs: ['text'],
+    argDescriptions: [
+      { arg: 'text', desc: 'Text to capitalize.' },
+    ],
+    examples: [
+      {
+        title: 'Format person name',
+        formulaArgs: ['"jane doe"'],
+        result: '"Jane Doe"',
+        explanation: 'Cleans ALL-CAPS or lowercase imported names.',
+      },
+    ],
+  },
+  {
+    name: 'CONCAT',
+    category: 'Text',
+    minVersion: '2019',
+    summary: 'Joins text from multiple cells or ranges into a single string (modern replacement for CONCATENATE).',
+    syntaxArgs: ['text1', '[text2]', '...'],
+    argDescriptions: [
+      { arg: 'text1', desc: 'First text item or range.' },
+    ],
+    examples: [
+      {
+        title: 'Combine first and last name',
+        formulaArgs: ['A2', '" "', 'B2'],
+        result: '"Jane Doe"',
+        explanation: 'Use TEXTJOIN if you need a delimiter between many cells.',
+      },
+    ],
+  },
+  {
+    name: 'FIND',
+    category: 'Text',
+    minVersion: 'All',
+    summary: 'Finds the starting position of a substring inside text (case-sensitive).',
+    syntaxArgs: ['find_text', 'within_text', '[start_num]'],
+    argDescriptions: [
+      { arg: 'find_text', desc: 'Substring to find.' },
+      { arg: 'within_text', desc: 'Text to search inside.' },
+    ],
+    examples: [
+      {
+        title: 'Find position of @ in email',
+        formulaArgs: ['"@"' , 'A2'],
+        result: '5',
+        explanation: 'Combine with LEFT(A2, FIND("@", A2)-1) to extract the username.',
+      },
+    ],
+  },
+  {
+    name: 'YEAR',
+    category: 'Date & Time',
+    minVersion: 'All',
+    summary: 'Extracts the 4-digit year from a date.',
+    syntaxArgs: ['serial_number'],
+    argDescriptions: [
+      { arg: 'serial_number', desc: 'Date cell.' },
+    ],
+    examples: [
+      {
+        title: 'Extract year from date',
+        formulaArgs: ['A2'],
+        result: '2026',
+        explanation: 'Returns 2026 from 2026-11-27.',
+      },
+    ],
+  },
+  {
+    name: 'MONTH',
+    category: 'Date & Time',
+    minVersion: 'All',
+    summary: 'Extracts the month number (1–12) from a date.',
+    syntaxArgs: ['serial_number'],
+    argDescriptions: [
+      { arg: 'serial_number', desc: 'Date cell.' },
+    ],
+    examples: [
+      {
+        title: 'Extract month number',
+        formulaArgs: ['A2'],
+        result: '11',
+        explanation: 'Returns 11 for November.',
+      },
+    ],
+  },
+  {
+    name: 'DAY',
+    category: 'Date & Time',
+    minVersion: 'All',
+    summary: 'Extracts the day of the month (1–31) from a date.',
+    syntaxArgs: ['serial_number'],
+    argDescriptions: [
+      { arg: 'serial_number', desc: 'Date cell.' },
+    ],
+    examples: [
+      {
+        title: 'Extract day of month',
+        formulaArgs: ['A2'],
+        result: '27',
+        explanation: 'Returns 27 from 2026-11-27.',
+      },
+    ],
+  },
+  {
+    name: 'WORKDAY',
+    category: 'Date & Time',
+    minVersion: 'All',
+    summary: 'Returns a date that is a specified number of working days before or after a start date.',
+    syntaxArgs: ['start_date', 'days', '[holidays]'],
+    argDescriptions: [
+      { arg: 'start_date', desc: 'Starting date.' },
+      { arg: 'days', desc: 'Working days to add (skips Sat/Sun).' },
+      { arg: '[holidays]', desc: 'Optional range of holiday dates to skip.' },
+    ],
+    examples: [
+      {
+        title: 'SLA due date 5 business days out',
+        formulaArgs: ['A2', '5'],
+        result: '2026-12-04',
+        explanation: 'Automatically skips weekends.',
+      },
+    ],
+  },
+  {
+    name: 'IRR',
+    category: 'Financial',
+    minVersion: 'All',
+    summary: 'Calculates the Internal Rate of Return for a series of periodic cash flows.',
+    syntaxArgs: ['values', '[guess]'],
+    argDescriptions: [
+      { arg: 'values', desc: 'Range containing both negative outlays and positive inflows.' },
+    ],
+    examples: [
+      {
+        title: 'Project IRR over 5 periods',
+        formulaArgs: ['B2:B7'],
+        result: '16.4%',
+        explanation: 'Use XIRR when cash flows occur on irregular dates.',
+      },
+    ],
+  },
 ];
