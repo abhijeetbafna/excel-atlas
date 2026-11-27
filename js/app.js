@@ -78,6 +78,7 @@ const state = {
   cmdQuery: '',
   cmdIndex: 0,
   selectedFormula: urlParams.get('formula') || null,
+  builderArgs: {},
   toast: '',
 };
 
@@ -129,10 +130,12 @@ function formatFormulaString(name, args, sep) {
 function showToast(msg) {
   state.toast = msg;
   render();
+
   setTimeout(() => {
     if (state.toast === msg) {
       state.toast = '';
       render();
+
     }
   }, 2000);
 }
@@ -338,12 +341,41 @@ function renderFormulaModal() {
     })
     .join('');
 
+  const builtArgs = item.syntaxArgs
+    .filter((a) => a !== '...')
+    .map((a, idx) => state.builderArgs[idx] ?? a.replace(/^\[|\]$/g, ''))
+    .filter((_, idx, arr) => {
+      // keep required args or filled optional args
+      const raw = item.syntaxArgs[idx];
+      return !raw.startsWith('[') || (state.builderArgs[idx] && state.builderArgs[idx].trim() !== '');
+    });
+  const builtFormula = formatFormulaString(displayName, builtArgs, state.separator);
+  const builderHtml = item.syntaxArgs.filter((a) => a !== '...').length
+    ? `<h4 style="margin:16px 0 6px;font-size:13px;text-transform:uppercase;color:var(--text-subtle)">Guided Formula Builder</h4>
+       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-bottom:10px">
+         ${item.syntaxArgs
+           .filter((a) => a !== '...')
+           .map(
+             (a, idx) => `
+             <label style="font-size:12px;color:var(--text-muted);display:flex;flex-direction:column;gap:4px">
+               <span>${escapeHtml(a)}</span>
+               <input class="search-input" style="padding:6px 10px;font-size:12.5px;font-family:monospace" data-builder-idx="${idx}" placeholder="${escapeHtml(a)}" value="${escapeHtml(state.builderArgs[idx] ?? '')}" />
+             </label>`
+           )
+           .join('')}
+       </div>
+       <div class="formula-syntax">
+         <code id="builder-output">${escapeHtml(builtFormula)}</code>
+         <button class="copy-btn" data-copy="${escapeHtml(builtFormula)}">Copy Built</button>
+       </div>`
+    : '';
+
   return `
     <div class="modal-backdrop" data-close-modal="true">
       <div class="modal" role="dialog" aria-modal="true">
         <div class="modal-header">
           <div>
-            <strong style="font-size:17px">${escapeHtml(item.name)}</strong>
+            <strong style="font-size:17px">${escapeHtml(displayName)}</strong>
             <span class="tag tag-version" style="margin-left:8px">Excel ${escapeHtml(item.minVersion)}</span>
           </div>
           <button class="icon-btn" data-close-modal="true">✕ Close</button>
@@ -354,6 +386,7 @@ function renderFormulaModal() {
             <code>${escapeHtml(syntaxStr)}</code>
             <button class="copy-btn" data-copy="${escapeHtml(syntaxStr)}">Copy Syntax</button>
           </div>
+          ${builderHtml}
           ${argsHtml ? `<h4 style="margin:16px 0 6px;font-size:13px;text-transform:uppercase;color:var(--text-subtle)">Arguments</h4><ul style="margin:0;padding-left:18px;font-size:13.5px;display:flex;flex-direction:column;gap:4px">${argsHtml}</ul>` : ''}
           <h4 style="margin:16px 0 4px;font-size:13px;text-transform:uppercase;color:var(--text-subtle)">Examples (Separator: <code>${state.separator}</code>)</h4>
           ${examplesHtml}
@@ -488,9 +521,17 @@ function render() {
       mainContent = `<div class="empty-state">Your personal cheat sheet is empty. Click <strong>☆</strong> on any shortcut or formula to pin it here, then print or save as PDF.</div>`;
     } else {
       mainContent = `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px" class="no-print">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px;flex-wrap:wrap" class="no-print">
           <p style="margin:0;color:var(--text-muted);font-size:13.5px">Showing your pinned items for <strong>${state.os.toUpperCase()}</strong>.</p>
-          <button class="icon-btn" id="print-btn">🖨 Print / Save PDF</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="icon-btn" id="export-md-btn">📋 Copy Markdown</button>
+            <button class="icon-btn" id="export-json-btn">⬇ Export JSON</button>
+            <label class="icon-btn" style="cursor:pointer">
+              ⬆ Import JSON
+              <input type="file" id="import-json-input" accept=".json" style="display:none" />
+            </label>
+            <button class="icon-btn" id="print-btn">🖨 Print / Save PDF</button>
+          </div>
         </div>
         ${pinnedShortcuts.length ? `<h3 style="margin:18px 0 4px">Pinned Shortcuts</h3><div class="grid">${pinnedShortcuts.map(renderShortcutCard).join('')}</div>` : ''}
         ${pinnedFormulas.length ? `<h3 style="margin:18px 0 4px">Pinned Formulas</h3><div class="grid">${pinnedFormulas.map(renderFormulaCard).join('')}</div>` : ''}
@@ -634,6 +675,7 @@ function toggleFav(set, storageKey, id) {
   else set.add(id);
   saveSet(storageKey, set);
   render();
+
 }
 
 let trainerTimerId = null;
@@ -661,6 +703,7 @@ function startTrainer60s() {
   t.timedActive = true;
   t.timeLeft = 60;
   render();
+
   setTimeout(() => document.getElementById('trainer-capture')?.focus(), 0);
   trainerTimerId = setInterval(() => {
     t.timeLeft--;
@@ -674,6 +717,7 @@ function startTrainer60s() {
       }
     }
     render();
+
   }, 1000);
 }
 
@@ -687,26 +731,32 @@ document.addEventListener('click', (e) => {
     state.compareAll = false;
     localStorage.setItem(STORAGE_KEYS.os, state.os);
     render();
+
   } else if (target.id === 'compare-toggle') {
     state.compareAll = !state.compareAll;
     if (state.compareAll) state.tab = 'shortcuts';
     render();
+
   } else if (target.dataset.tab) {
     state.tab = target.dataset.tab;
     render();
+
   } else if (target.dataset.cat) {
     if (state.tab === 'shortcuts') state.shortcutCategory = target.dataset.cat;
     else state.formulaCategory = target.dataset.cat;
     render();
+
   } else if (target.dataset.sep) {
     state.separator = target.dataset.sep;
     localStorage.setItem(STORAGE_KEYS.separator, state.separator);
     render();
+
   } else if (target.id === 'theme-toggle') {
     state.theme = state.theme === 'dark' ? 'light' : 'dark';
     localStorage.setItem(STORAGE_KEYS.theme, state.theme);
     document.documentElement.classList.toggle('dark', state.theme === 'dark');
     render();
+
   } else if (target.dataset.favShortcut) {
     toggleFav(state.favShortcuts, STORAGE_KEYS.favShortcuts, target.dataset.favShortcut);
   } else if (target.dataset.favFormula) {
@@ -716,31 +766,64 @@ document.addEventListener('click', (e) => {
   } else if (target.dataset.openFormula) {
     state.cmdOpen = false;
     state.selectedFormula = target.dataset.openFormula;
+    state.builderArgs = {};
     render();
+
   } else if (target.dataset.jumpShortcut) {
     state.tab = 'shortcuts';
     state.shortcutCategory = 'All';
     state.query = target.dataset.jumpShortcut;
     render();
+
   } else if (target.dataset.cmdShortcut) {
     state.cmdOpen = false;
     state.tab = 'shortcuts';
     state.shortcutCategory = 'All';
     state.query = target.dataset.cmdShortcut;
     render();
+
   } else if (target.id === 'cmd-open-btn') {
     state.cmdOpen = true;
     state.cmdQuery = '';
     render();
+
     setTimeout(() => document.getElementById('cmd-input')?.focus(), 0);
   } else if (target.dataset.closeModal && e.target === target) {
     state.selectedFormula = null;
     render();
+
   } else if (target.dataset.closeCmd && e.target === target) {
     state.cmdOpen = false;
     render();
+
   } else if (target.id === 'print-btn') {
     window.print();
+  } else if (target.id === 'export-md-btn') {
+    const scRows = SHORTCUTS.filter((s) => state.favShortcuts.has(s.id)).map(
+      (s) => `| ${s.title} | ${s.bindings[state.os].supported ? s.bindings[state.os].keys.join(' + ') : 'N/A'} | ${s.category} |`
+    );
+    const fmRows = FORMULAS.filter((f) => state.favFormulas.has(f.name)).map(
+      (f) => `| ${getLocalizedFormulaName(f.name, state.lang)} | \`${formatFormulaString(getLocalizedFormulaName(f.name, state.lang), f.syntaxArgs, state.separator)}\` | Excel ${f.minVersion} |`
+    );
+    const md = [
+      scRows.length ? `### Excel Shortcuts (${state.os.toUpperCase()})\n| Action | Shortcut | Category |\n| :--- | :--- | :--- |\n${scRows.join('\n')}` : '',
+      fmRows.length ? `### Excel Formulas\n| Formula | Syntax | Version |\n| :--- | :--- | :--- |\n${fmRows.join('\n')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    copyText(md);
+  } else if (target.id === 'export-json-btn') {
+    const payload = JSON.stringify(
+      { shortcuts: [...state.favShortcuts], formulas: [...state.favFormulas] },
+      null,
+      2
+    );
+    const blob = new Blob([payload], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'excelatlas-cheatsheet.json';
+    a.click();
+    showToast('Exported excelatlas-cheatsheet.json');
   } else if (target.id === 'trainer-reveal') {
     const t = state.trainer;
     t.revealed = true;
@@ -749,6 +832,7 @@ document.addEventListener('click', (e) => {
       t.missed.push(cur);
     }
     render();
+
   } else if (target.id === 'trainer-start-60') {
     startTrainer60s();
   } else if (target.id === 'trainer-free-mode') {
@@ -756,6 +840,7 @@ document.addEventListener('click', (e) => {
     state.trainer.timedActive = false;
     state.trainer.timedFinished = false;
     render();
+
   } else if (target.id === 'trainer-next') {
     const t = state.trainer;
     t.index = (t.index + 1) % t.pool.length;
@@ -763,13 +848,16 @@ document.addEventListener('click', (e) => {
     t.feedback = null;
     t.pressedKeys = [];
     render();
+
     setTimeout(() => document.getElementById('trainer-capture')?.focus(), 0);
   } else if (target.dataset.sbPreset) {
     state.sandbox.formula = target.dataset.sbPreset;
     render();
+
   } else if (target.id === 'sandbox-reset') {
     state.sandbox = createSandboxState();
     render();
+
   }
 });
 
@@ -778,9 +866,11 @@ document.addEventListener('change', (e) => {
     state.lang = e.target.value;
     localStorage.setItem(STORAGE_KEYS.lang, state.lang);
     render();
+
   } else if (e.target.id === 'version-select') {
     state.formulaVersion = e.target.value;
     render();
+
   } else if (e.target.id === 'trainer-cat') {
     state.trainer.category = e.target.value;
     state.trainer.pool = buildPool(SHORTCUTS, e.target.value);
@@ -789,25 +879,64 @@ document.addEventListener('change', (e) => {
     state.trainer.feedback = null;
     state.trainer.pressedKeys = [];
     render();
+
   } else if (e.target.dataset.sbR !== undefined) {
     const r = Number(e.target.dataset.sbR);
     const c = Number(e.target.dataset.sbC);
     state.sandbox.grid[r][c] = e.target.value;
     render();
+
+  } else if (e.target.id === 'import-json-input' && e.target.files?.[0]) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result));
+        (data.shortcuts || []).forEach((id) => state.favShortcuts.add(id));
+        (data.formulas || []).forEach((name) => state.favFormulas.add(name));
+        saveSet(STORAGE_KEYS.favShortcuts, state.favShortcuts);
+        saveSet(STORAGE_KEYS.favFormulas, state.favFormulas);
+        showToast('Imported cheat sheet!');
+      } catch {
+        showToast('Invalid JSON file');
+      }
+    };
+    reader.readAsText(e.target.files[0]);
   }
 });
 
 document.addEventListener('input', (e) => {
+  if (e.target.dataset.builderIdx !== undefined) {
+    const idx = Number(e.target.dataset.builderIdx);
+    state.builderArgs[idx] = e.target.value;
+    const item = FORMULAS.find((f) => f.name === state.selectedFormula);
+    if (item) {
+      const displayName = getLocalizedFormulaName(item.name, state.lang);
+      const builtArgs = item.syntaxArgs
+        .filter((a) => a !== '...')
+        .map((a, i) => state.builderArgs[i] ?? a.replace(/^\[|\]$/g, ''))
+        .filter((_, i) => !item.syntaxArgs[i].startsWith('[') || (state.builderArgs[i] && state.builderArgs[i].trim() !== ''));
+      const built = formatFormulaString(displayName, builtArgs, state.separator);
+      const outEl = document.getElementById('builder-output');
+      if (outEl) {
+        outEl.textContent = built;
+        outEl.nextElementSibling?.setAttribute('data-copy', built);
+      }
+    }
+    return;
+  }
   if (e.target.id === 'main-search') {
     state.query = e.target.value;
     render();
+
   } else if (e.target.id === 'cmd-input') {
     state.cmdQuery = e.target.value;
     state.cmdIndex = 0;
     render();
+
   } else if (e.target.id === 'sandbox-formula') {
     state.sandbox.formula = e.target.value;
     render();
+
   }
 });
 
@@ -818,12 +947,14 @@ document.addEventListener('keydown', (e) => {
       e.preventDefault();
       state.cmdIndex = (state.cmdIndex + 1) % total;
       render();
+
       return;
     }
     if (e.key === 'ArrowUp' && total > 0) {
       e.preventDefault();
       state.cmdIndex = (state.cmdIndex - 1 + total) % total;
       render();
+
       return;
     }
     if (e.key === 'Enter' && total > 0) {
@@ -840,6 +971,7 @@ document.addEventListener('keydown', (e) => {
         state.selectedFormula = fm.name;
       }
       render();
+
       return;
     }
   }
@@ -879,6 +1011,7 @@ document.addEventListener('keydown', (e) => {
         }
       }
       render();
+
       document.getElementById('trainer-capture')?.focus();
     }
     return;
@@ -889,6 +1022,7 @@ document.addEventListener('keydown', (e) => {
     state.cmdOpen = !state.cmdOpen;
     state.cmdQuery = '';
     render();
+
     if (state.cmdOpen) {
       setTimeout(() => document.getElementById('cmd-input')?.focus(), 0);
     }
@@ -897,8 +1031,13 @@ document.addEventListener('keydown', (e) => {
       state.cmdOpen = false;
       state.selectedFormula = null;
       render();
+
     }
   }
 });
 
 render();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
