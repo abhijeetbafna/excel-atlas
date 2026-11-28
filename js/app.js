@@ -731,8 +731,8 @@ function render() {
         <div class="brand">
           <div class="brand-logo" aria-hidden="true">
             <svg width="34" height="34" viewBox="0 0 36 36" fill="none">
-              <rect x="4" y="4" width="28" height="28" rx="7" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2.2"/>
-              <path d="M4 13h28M15 13v19M4 22h28" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round"/>
+              <rect x="4" y="4" width="28" height="28" rx="8" stroke="var(--accent)" stroke-width="2.2"/>
+              <path d="M13 12h10M13 12v12M13 18h7M13 24h10" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </div>
           <div>
