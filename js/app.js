@@ -20,6 +20,7 @@ const STORAGE_KEYS = {
   favFormulas: 'excelatlas_fav_formulas',
   separator: 'excelatlas_separator',
   lang: 'excelatlas_lang',
+  density: 'excelatlas_density',
 };
 
 function detectDefaultOS() {
@@ -70,6 +71,8 @@ const state = {
   query: urlParams.get('q') || '',
   separator: urlParams.get('sep') || localStorage.getItem(STORAGE_KEYS.separator) || ',',
   lang: urlParams.get('lang') || localStorage.getItem(STORAGE_KEYS.lang) || 'en',
+  density: localStorage.getItem(STORAGE_KEYS.density) || 'cards', // 'cards' | 'compact'
+  macGuideOpen: false,
   theme: localStorage.getItem(STORAGE_KEYS.theme) || 'light',
   favShortcuts: loadSet(STORAGE_KEYS.favShortcuts),
   favFormulas: loadSet(STORAGE_KEYS.favFormulas),
@@ -165,6 +168,72 @@ function copyText(text) {
     () => showToast(`Copied: ${text}`),
     () => showToast('Copy failed — please copy manually')
   );
+}
+
+function renderCompactShortcuts(items) {
+  const rows = items
+    .map((item) => {
+      const isPinned = state.favShortcuts.has(item.id);
+      return `<tr>
+        <td><strong>${escapeHtml(item.title)}</strong></td>
+        <td>${renderKeyCombo(item.bindings[state.os], state.os)}</td>
+        <td><span class="tag">${escapeHtml(item.category)}</span></td>
+        <td class="no-print"><button class="fav-btn ${isPinned ? 'pinned' : ''}" data-fav-shortcut="${escapeHtml(item.id)}">${isPinned ? '★' : '☆'}</button></td>
+      </tr>`;
+    })
+    .join('');
+  return `<div class="compare-wrap"><table class="compare-table"><thead><tr><th>Action</th><th>Shortcut (${state.os.toUpperCase()})</th><th>Category</th><th class="no-print">Pin</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function renderCompactFormulas(items) {
+  const rows = items
+    .map((item) => {
+      const isPinned = state.favFormulas.has(item.name);
+      const dName = getLocalizedFormulaName(item.name, state.lang);
+      const syn = formatFormulaString(dName, item.syntaxArgs, state.separator);
+      return `<tr>
+        <td><button class="link-chip" data-open-formula="${escapeHtml(item.name)}"><strong>${escapeHtml(dName)}</strong></button></td>
+        <td><code>${escapeHtml(syn)}</code></td>
+        <td><span class="tag tag-version">Excel ${escapeHtml(item.minVersion)}</span></td>
+        <td class="no-print"><button class="fav-btn ${isPinned ? 'pinned' : ''}" data-fav-formula="${escapeHtml(item.name)}">${isPinned ? '★' : '☆'}</button></td>
+      </tr>`;
+    })
+    .join('');
+  return `<div class="compare-wrap"><table class="compare-table"><thead><tr><th>Formula</th><th>Syntax</th><th>Version</th><th class="no-print">Pin</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function renderMacGuideModal() {
+  if (!state.macGuideOpen) return '';
+  const mappings = [
+    ['AutoFit Row Height', 'Home | Format | AutoFit Row Height', 'Cmd + Option + A'],
+    ['AutoFit Column Width', 'Home | Format | AutoFit Column Width', 'Cmd + Option + I'],
+    ['Freeze Panes', 'View | Freeze Panes', 'Cmd + Option + F'],
+    ['Paste Values', 'Edit | Paste Values', 'Cmd + Shift + V'],
+    ['Wrap Text', 'Home | Wrap Text', 'Cmd + Option + W'],
+  ];
+  return `
+    <div class="modal-backdrop" data-close-mac-guide="true">
+      <div class="modal" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <strong>⌘ Mac Power Setup: Custom Keybindings</strong>
+          <button class="icon-btn" data-close-mac-guide="true">✕ Close</button>
+        </div>
+        <div class="modal-body">
+          <p style="margin-top:0;color:var(--text-muted);font-size:13.5px">
+            Excel for Mac lacks Windows <code>Alt</code> ribbon sequences, but you can bind any ribbon command natively in <strong>Tools → Customize Keyboard...</strong>
+          </p>
+          <div class="compare-wrap" style="margin:12px 0">
+            <table class="compare-table">
+              <thead><tr><th>Action</th><th>Menu Command in Excel for Mac</th><th>Suggested Shortcut</th></tr></thead>
+              <tbody>
+                ${mappings.map(([a, cmd, k]) => `<tr><td><strong>${a}</strong></td><td><code>${cmd}</code></td><td><code>${k}</code></td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 function renderShortcutCard(item) {
@@ -599,12 +668,16 @@ function render() {
       mainContent = `<div class="empty-state">No shortcuts match "<strong>${escapeHtml(state.query)}</strong>". Try clearing your filter.</div>`;
     } else if (state.compareAll) {
       mainContent = renderCompareTable(filteredShortcuts);
+    } else if (state.density === 'compact') {
+      mainContent = renderCompactShortcuts(filteredShortcuts);
     } else {
       mainContent = `<div class="grid">${filteredShortcuts.map(renderShortcutCard).join('')}</div>`;
     }
   } else if (state.tab === 'formulas') {
     if (filteredFormulas.length === 0) {
       mainContent = `<div class="empty-state">No formulas match "<strong>${escapeHtml(state.query)}</strong>".</div>`;
+    } else if (state.density === 'compact') {
+      mainContent = renderCompactFormulas(filteredFormulas);
     } else {
       mainContent = `<div class="grid">${filteredFormulas.map(renderFormulaCard).join('')}</div>`;
     }
@@ -671,6 +744,9 @@ function render() {
           <button class="icon-btn ${state.compareAll ? 'active' : ''}" id="compare-toggle" title="Compare Windows, macOS, and Web side-by-side">
             ⇄ Compare All
           </button>
+          <button class="icon-btn" id="mac-guide-btn" title="How to map missing Alt shortcuts on Mac">
+            ⌘ Mac Setup
+          </button>
           <button class="icon-btn" id="cmd-open-btn" title="Quick Search (Cmd/Ctrl + K)">
             🔍 Quick Jump <span style="font-size:11px;opacity:0.7">${state.os === 'mac' ? '⌘K' : 'Ctrl+K'}</span>
           </button>
@@ -717,6 +793,10 @@ function render() {
                     value="${escapeHtml(state.query)}"
                   />
                   <span class="search-kbd-hint">${state.os === 'mac' ? '⌘K' : 'Ctrl+K'}</span>
+                </div>
+                <div class="os-switcher" aria-label="View Density">
+                  <button class="os-btn ${state.density === 'cards' ? 'active' : ''}" data-density="cards">▦ Cards</button>
+                  <button class="os-btn ${state.density === 'compact' ? 'active' : ''}" data-density="compact">☰ Compact</button>
                 </div>`
               : ''
           }
@@ -761,6 +841,7 @@ function render() {
     </main>
 
     ${renderFormulaModal()}
+    ${renderMacGuideModal()}
     ${renderCommandPalette()}
     ${renderBotWidget()}
     ${state.toast ? `<div class="toast">${escapeHtml(state.toast)}</div>` : ''}
@@ -835,7 +916,15 @@ function startTrainer60s() {
 
 // Event delegation
 document.addEventListener('click', (e) => {
-  const target = e.target.closest('button, [data-close-modal], [data-close-cmd]');
+  if (e.altKey && e.target.dataset?.sbR !== undefined) {
+    e.preventDefault();
+    const cols = ['A', 'B', 'C', 'D'];
+    const ref = `${cols[Number(e.target.dataset.sbC)]}${Number(e.target.dataset.sbR) + 1}`;
+    state.sandbox.formula += ref;
+    render();
+    return;
+  }
+  const target = e.target.closest('button, [data-close-modal], [data-close-cmd], [data-close-mac-guide]');
   if (!target) return;
 
   if (target.dataset.os) {
@@ -991,6 +1080,19 @@ document.addEventListener('click', (e) => {
     if (state.botOpen) setTimeout(() => document.getElementById('bot-input')?.focus(), 0);
   } else if (target.id === 'bot-close') {
     state.botOpen = false;
+    render();
+  } else if (target.dataset.density) {
+    state.density = target.dataset.density;
+    localStorage.setItem(STORAGE_KEYS.density, state.density);
+    render();
+  } else if (target.id === 'mac-guide-btn') {
+    state.macGuideOpen = true;
+    render();
+  } else if (target.dataset.closeMacGuide && e.target === target) {
+    state.macGuideOpen = false;
+    render();
+  } else if (target.dataset.sbInsert) {
+    state.sandbox.formula += target.dataset.sbInsert;
     render();
   } else if (target.id === 'bot-send' || target.dataset.botAsk) {
     const q = (target.dataset.botAsk || state.botInput).trim();

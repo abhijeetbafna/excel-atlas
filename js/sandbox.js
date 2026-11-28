@@ -345,14 +345,14 @@ export function renderSandboxView(sandbox, separator, escapeHtml) {
           <thead>
             <tr>
               <th class="sb-row-hdr"></th>
-              ${cols.map((c) => `<th>${c}</th>`).join('')}
+              ${cols.map((c) => `<th><button class="link-chip" style="border:none;background:transparent" data-sb-insert="${c}2:${c}5" title="Insert ${c}2:${c}5 into formula">${c}</button></th>`).join('')}
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
         </table>
       </div>
       <p style="font-size:12.5px;color:var(--text-subtle)">
-        Edit any cell above or try your own formula (<code>SUM</code>, <code>AVERAGE</code>, <code>MIN</code>, <code>MAX</code>, <code>COUNT</code>, <code>COUNTA</code>, <code>ROUND</code>, <code>IF</code>, <code>SUMIF</code>, <code>COUNTIF</code>, <code>XLOOKUP</code>, <code>VLOOKUP</code>, <code>INDEX</code>, <code>MATCH</code>, <code>TEXTJOIN</code>, <code>TRIM</code>, <code>UPPER</code>, <code>LOWER</code>, <code>LEN</code>). Supports both <code>,</code> and <code>;</code> separators.
+        Tip: Click a column header (<strong>A–D</strong>) to insert its range, or <strong>Alt/Option + Click</strong> any cell to insert its reference. Supports <code>SUM</code>, <code>AVERAGE</code>, <code>MIN</code>, <code>MAX</code>, <code>COUNT</code>, <code>COUNTA</code>, <code>ROUND</code>, <code>IF</code>, <code>SUMIF</code>, <code>COUNTIF</code>, <code>XLOOKUP</code>, <code>VLOOKUP</code>, <code>INDEX</code>, <code>MATCH</code>, <code>FILTER</code>, <code>UNIQUE</code>, <code>SORT</code>, <code>TEXTJOIN</code>, <code>TRIM</code>, <code>UPPER</code>, <code>LOWER</code>, <code>LEN</code>.
       </p>
       <button class="icon-btn" id="sandbox-reset">↺ Reset Sample Data</button>
     </div>
