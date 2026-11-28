@@ -11,6 +11,7 @@ import {
   renderTrainerView,
 } from './trainer.js';
 import { createSandboxState, renderSandboxView } from './sandbox.js';
+import { answerQuestion } from './bot.js';
 
 const STORAGE_KEYS = {
   os: 'excelatlas_os',
@@ -79,6 +80,23 @@ const state = {
   cmdIndex: 0,
   selectedFormula: urlParams.get('formula') || null,
   builderArgs: {},
+  botOpen: false,
+  botInput: '',
+  botMessages: [
+    {
+      role: 'bot',
+      res: {
+        type: 'fallback',
+        text: 'Hi! Ask me any Excel question (100% offline, zero AI cost). Try:',
+        suggestions: [
+          'How to use VLOOKUP?',
+          'Shortcut in Mac for AutoFit Row Height',
+          'Why do I get #SPILL!?',
+          'VLOOKUP vs XLOOKUP',
+        ],
+      },
+    },
+  ],
   toast: '',
 };
 
@@ -131,10 +149,12 @@ function showToast(msg) {
   state.toast = msg;
   render();
 
+
   setTimeout(() => {
     if (state.toast === msg) {
       state.toast = '';
       render();
+
 
     }
   }, 2000);
@@ -459,6 +479,92 @@ function renderCommandPalette() {
   `;
 }
 
+function renderBotReply(res) {
+  if (res.type === 'shortcut') {
+    const altHtml = (res.alternatives || [])
+      .map((a) => `<button class="link-chip" data-jump-shortcut="${escapeHtml(a.title)}">${escapeHtml(a.title)}</button>`)
+      .join('');
+    return `
+      <div style="font-weight:700;margin-bottom:4px">${escapeHtml(res.item.title)} (${res.os.toUpperCase()})</div>
+      <div style="margin:6px 0">${renderKeyCombo(res.binding, res.os)}</div>
+      <div style="font-size:12px;color:var(--text-muted)">${escapeHtml(res.item.description)}</div>
+      ${res.binding.workaround ? `<div class="callout callout-danger" style="margin-top:6px">${escapeHtml(res.binding.workaround)}</div>` : ''}
+      ${res.binding.note ? `<div class="callout callout-warn" style="margin-top:6px">${escapeHtml(res.binding.note)}</div>` : ''}
+      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+        <button class="link-chip" data-jump-shortcut="${escapeHtml(res.item.title)}">View Shortcut →</button>
+        ${altHtml}
+      </div>
+    `;
+  }
+  if (res.type === 'formula') {
+    return `
+      <div style="font-weight:700;margin-bottom:4px">${escapeHtml(res.title)}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px">${escapeHtml(res.text)}</div>
+      <div class="formula-syntax" style="font-size:11.5px;padding:6px 8px">
+        <code>${escapeHtml(res.syntax)}</code>
+        <button class="copy-btn" data-copy="${escapeHtml(res.syntax)}">Copy</button>
+      </div>
+      ${res.example ? `<div style="font-size:12px;margin-top:6px"><strong>Example:</strong> <code>${escapeHtml(res.example)}</code></div>` : ''}
+      <div style="margin-top:8px"><button class="link-chip" data-open-formula="${escapeHtml(res.rawName)}">Open Builder →</button></div>
+    `;
+  }
+  if (res.type === 'error') {
+    return `
+      <div style="font-weight:700;color:var(--danger-text);margin-bottom:4px">${escapeHtml(res.title)}</div>
+      <div style="font-size:12px;margin-bottom:6px">${escapeHtml(res.text)}</div>
+      <ul style="margin:0;padding-left:16px;font-size:12px;color:var(--accent)">${res.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul>
+      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+        ${res.formulas.map((f) => `<button class="link-chip" data-open-formula="${escapeHtml(f)}">fx ${escapeHtml(f)}</button>`).join('')}
+      </div>
+    `;
+  }
+  if (res.type === 'compare') {
+    return `
+      <div style="font-weight:700;margin-bottom:6px">${escapeHtml(res.title)}</div>
+      ${res.items
+        .map(
+          (it) => `<div style="margin-bottom:6px;padding:6px 8px;background:var(--surface);border-radius:6px;border:1px solid var(--border)">
+            <strong>${escapeHtml(it.name)}</strong> <span class="tag tag-version">Excel ${escapeHtml(it.version)}</span>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">${escapeHtml(it.summary)}</div>
+            <button class="link-chip" style="margin-top:4px" data-open-formula="${escapeHtml(it.rawName)}">Open ${escapeHtml(it.name)} →</button>
+          </div>`
+        )
+        .join('')}
+    `;
+  }
+  return `
+    <div>${escapeHtml(res.text)}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
+      ${(res.suggestions || []).map((s) => `<button class="link-chip" data-bot-ask="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join('')}
+    </div>
+  `;
+}
+
+function renderBotWidget() {
+  const drawer = state.botOpen
+    ? `<aside class="bot-drawer no-print" aria-label="ExcelAtlas Assistant">
+         <div class="bot-header">
+           <span>💬 ExcelAtlas Bot (Offline · $0)</span>
+           <button class="copy-btn" id="bot-close">✕</button>
+         </div>
+         <div class="bot-messages" id="bot-messages">
+           ${state.botMessages
+             .map((m) =>
+               m.role === 'user'
+                 ? `<div class="bot-msg bot-msg-user">${escapeHtml(m.text)}</div>`
+                 : `<div class="bot-msg bot-msg-bot">${renderBotReply(m.res)}</div>`
+             )
+             .join('')}
+         </div>
+         <div class="bot-input-row">
+           <input id="bot-input" class="search-input" style="padding:8px 10px;font-size:13px" placeholder="Ask about a shortcut, formula, or #error..." value="${escapeHtml(state.botInput)}" />
+           <button class="pill active" id="bot-send" style="border-radius:8px;padding:0 14px">Ask</button>
+         </div>
+       </aside>`
+    : '';
+  return `${drawer}<button class="bot-fab no-print" id="bot-toggle">💬 Ask ExcelAtlas</button>`;
+}
+
 function render() {
   const favCount = state.favShortcuts.size + state.favFormulas.size;
 
@@ -656,17 +762,20 @@ function render() {
 
     ${renderFormulaModal()}
     ${renderCommandPalette()}
+    ${renderBotWidget()}
     ${state.toast ? `<div class="toast">${escapeHtml(state.toast)}</div>` : ''}
   `;
 
   // Restore focus to active input if user was typing
-  if (activeElId === 'main-search' || activeElId === 'cmd-input' || activeElId === 'sandbox-formula') {
+  if (activeElId === 'main-search' || activeElId === 'cmd-input' || activeElId === 'sandbox-formula' || activeElId === 'bot-input') {
     const el = document.getElementById(activeElId);
     if (el) {
       el.focus();
       if (typeof selStart === 'number') el.setSelectionRange(selStart, selStart);
     }
   }
+  const botMsgs = document.getElementById('bot-messages');
+  if (botMsgs) botMsgs.scrollTop = botMsgs.scrollHeight;
   syncUrlState();
 }
 
@@ -675,6 +784,7 @@ function toggleFav(set, storageKey, id) {
   else set.add(id);
   saveSet(storageKey, set);
   render();
+
 
 }
 
@@ -704,6 +814,7 @@ function startTrainer60s() {
   t.timeLeft = 60;
   render();
 
+
   setTimeout(() => document.getElementById('trainer-capture')?.focus(), 0);
   trainerTimerId = setInterval(() => {
     t.timeLeft--;
@@ -717,6 +828,7 @@ function startTrainer60s() {
       }
     }
     render();
+
 
   }, 1000);
 }
@@ -732,30 +844,36 @@ document.addEventListener('click', (e) => {
     localStorage.setItem(STORAGE_KEYS.os, state.os);
     render();
 
+
   } else if (target.id === 'compare-toggle') {
     state.compareAll = !state.compareAll;
     if (state.compareAll) state.tab = 'shortcuts';
     render();
 
+
   } else if (target.dataset.tab) {
     state.tab = target.dataset.tab;
     render();
+
 
   } else if (target.dataset.cat) {
     if (state.tab === 'shortcuts') state.shortcutCategory = target.dataset.cat;
     else state.formulaCategory = target.dataset.cat;
     render();
 
+
   } else if (target.dataset.sep) {
     state.separator = target.dataset.sep;
     localStorage.setItem(STORAGE_KEYS.separator, state.separator);
     render();
+
 
   } else if (target.id === 'theme-toggle') {
     state.theme = state.theme === 'dark' ? 'light' : 'dark';
     localStorage.setItem(STORAGE_KEYS.theme, state.theme);
     document.documentElement.classList.toggle('dark', state.theme === 'dark');
     render();
+
 
   } else if (target.dataset.favShortcut) {
     toggleFav(state.favShortcuts, STORAGE_KEYS.favShortcuts, target.dataset.favShortcut);
@@ -769,11 +887,13 @@ document.addEventListener('click', (e) => {
     state.builderArgs = {};
     render();
 
+
   } else if (target.dataset.jumpShortcut) {
     state.tab = 'shortcuts';
     state.shortcutCategory = 'All';
     state.query = target.dataset.jumpShortcut;
     render();
+
 
   } else if (target.dataset.cmdShortcut) {
     state.cmdOpen = false;
@@ -782,19 +902,23 @@ document.addEventListener('click', (e) => {
     state.query = target.dataset.cmdShortcut;
     render();
 
+
   } else if (target.id === 'cmd-open-btn') {
     state.cmdOpen = true;
     state.cmdQuery = '';
     render();
+
 
     setTimeout(() => document.getElementById('cmd-input')?.focus(), 0);
   } else if (target.dataset.closeModal && e.target === target) {
     state.selectedFormula = null;
     render();
 
+
   } else if (target.dataset.closeCmd && e.target === target) {
     state.cmdOpen = false;
     render();
+
 
   } else if (target.id === 'print-btn') {
     window.print();
@@ -833,6 +957,7 @@ document.addEventListener('click', (e) => {
     }
     render();
 
+
   } else if (target.id === 'trainer-start-60') {
     startTrainer60s();
   } else if (target.id === 'trainer-free-mode') {
@@ -840,6 +965,7 @@ document.addEventListener('click', (e) => {
     state.trainer.timedActive = false;
     state.trainer.timedFinished = false;
     render();
+
 
   } else if (target.id === 'trainer-next') {
     const t = state.trainer;
@@ -849,15 +975,35 @@ document.addEventListener('click', (e) => {
     t.pressedKeys = [];
     render();
 
+
     setTimeout(() => document.getElementById('trainer-capture')?.focus(), 0);
   } else if (target.dataset.sbPreset) {
     state.sandbox.formula = target.dataset.sbPreset;
     render();
 
+
   } else if (target.id === 'sandbox-reset') {
     state.sandbox = createSandboxState();
     render();
-
+  } else if (target.id === 'bot-toggle') {
+    state.botOpen = !state.botOpen;
+    render();
+    if (state.botOpen) setTimeout(() => document.getElementById('bot-input')?.focus(), 0);
+  } else if (target.id === 'bot-close') {
+    state.botOpen = false;
+    render();
+  } else if (target.id === 'bot-send' || target.dataset.botAsk) {
+    const q = (target.dataset.botAsk || state.botInput).trim();
+    if (q) {
+      state.botMessages.push({ role: 'user', text: q });
+      state.botMessages.push({
+        role: 'bot',
+        res: answerQuestion(q, { os: state.os, separator: state.separator, lang: state.lang }),
+      });
+      state.botInput = '';
+      render();
+      setTimeout(() => document.getElementById('bot-input')?.focus(), 0);
+    }
   }
 });
 
@@ -867,9 +1013,11 @@ document.addEventListener('change', (e) => {
     localStorage.setItem(STORAGE_KEYS.lang, state.lang);
     render();
 
+
   } else if (e.target.id === 'version-select') {
     state.formulaVersion = e.target.value;
     render();
+
 
   } else if (e.target.id === 'trainer-cat') {
     state.trainer.category = e.target.value;
@@ -879,6 +1027,7 @@ document.addEventListener('change', (e) => {
     state.trainer.feedback = null;
     state.trainer.pressedKeys = [];
     render();
+
 
   } else if (e.target.dataset.sbR !== undefined) {
     const r = Number(e.target.dataset.sbR);
@@ -928,19 +1077,27 @@ document.addEventListener('input', (e) => {
     state.query = e.target.value;
     render();
 
+
   } else if (e.target.id === 'cmd-input') {
     state.cmdQuery = e.target.value;
     state.cmdIndex = 0;
     render();
 
+
   } else if (e.target.id === 'sandbox-formula') {
     state.sandbox.formula = e.target.value;
     render();
-
+  } else if (e.target.id === 'bot-input') {
+    state.botInput = e.target.value;
   }
 });
 
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && document.activeElement?.id === 'bot-input') {
+    e.preventDefault();
+    document.getElementById('bot-send')?.click();
+    return;
+  }
   if (state.cmdOpen) {
     const { scMatches, fmMatches, total } = getCmdResults();
     if (e.key === 'ArrowDown' && total > 0) {
@@ -948,12 +1105,14 @@ document.addEventListener('keydown', (e) => {
       state.cmdIndex = (state.cmdIndex + 1) % total;
       render();
 
+
       return;
     }
     if (e.key === 'ArrowUp' && total > 0) {
       e.preventDefault();
       state.cmdIndex = (state.cmdIndex - 1 + total) % total;
       render();
+
 
       return;
     }
@@ -971,6 +1130,7 @@ document.addEventListener('keydown', (e) => {
         state.selectedFormula = fm.name;
       }
       render();
+
 
       return;
     }
@@ -1012,6 +1172,7 @@ document.addEventListener('keydown', (e) => {
       }
       render();
 
+
       document.getElementById('trainer-capture')?.focus();
     }
     return;
@@ -1023,6 +1184,7 @@ document.addEventListener('keydown', (e) => {
     state.cmdQuery = '';
     render();
 
+
     if (state.cmdOpen) {
       setTimeout(() => document.getElementById('cmd-input')?.focus(), 0);
     }
@@ -1031,6 +1193,7 @@ document.addEventListener('keydown', (e) => {
       state.cmdOpen = false;
       state.selectedFormula = null;
       render();
+
 
     }
   }

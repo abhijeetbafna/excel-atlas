@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>ExcelAtlas — Automated Validation Suite</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 820px; margin: 32px auto; padding: 0 20px; background: #0f172a; color: #e2e8f0; }
+      .pass { color: #4ade80; }
+      .fail { color: #f87171; font-weight: 700; }
+      pre { background: #1e293b; padding: 14px; border-radius: 8px; overflow-x: auto; }
+    </style>
+  </head>
+  <body>
+    <h1>ExcelAtlas Automated Test Suite</h1>
+    <div id="summary">Running tests...</div>
+    <pre id="log"></pre>
+    <script type="module">
+      import { SHORTCUTS } from '../data/shortcuts.js';
+      import { FORMULAS } from '../data/formulas.js';
+      import { EXCEL_ERRORS } from '../data/errors.js';
+      import { evaluateSandboxFormula, createSandboxState } from '../js/sandbox.js';
+      import { answerQuestion } from '../js/bot.js';
+
+      const results = [];
+      function assert(cond, msg) {
+        results.push({ ok: Boolean(cond), msg });
+      }
+
+      // 1. Dataset integrity
+      const scIds = new Set(SHORTCUTS.map((s) => s.id));
+      assert(scIds.size === SHORTCUTS.length, `No duplicate shortcut IDs (${SHORTCUTS.length})`);
+      assert(SHORTCUTS.every((s) => s.bindings.windows && s.bindings.mac && s.bindings.web), 'All shortcuts have windows, mac, web bindings');
+
+      const fmNames = new Set(FORMULAS.map((f) => f.name));
+      assert(fmNames.size === FORMULAS.length, `No duplicate formula names (${FORMULAS.length})`);
+
+      // Cross-link integrity
+      const brokenLinks = [];
+      for (const s of SHORTCUTS) {
+        for (const f of s.relatedFormulas || []) {
+          if (!fmNames.has(f)) brokenLinks.push(`${s.id} -> ${f}`);
+        }
+      }
+      for (const f of FORMULAS) {
+        for (const sid of f.relatedShortcuts || []) {
+          if (!scIds.has(sid)) brokenLinks.push(`${f.name} -> ${sid}`);
+        }
+      }
+      assert(brokenLinks.length === 0, `Zero broken cross-links (found: ${brokenLinks.join(', ') || 'none'})`);
+      assert(EXCEL_ERRORS.length >= 8, `Error decoder has >= 8 errors (${EXCEL_ERRORS.length})`);
+
+      // 2. Sandbox evaluator
+      const sb = createSandboxState();
+      assert(evaluateSandboxFormula('=SUM(C2:C5)', sb.grid) === 2600, 'Sandbox SUM(C2:C5) === 2600');
+      assert(evaluateSandboxFormula('=IF(SUM(C2:C5)>2000, "Target Met", "Below")', sb.grid) === 'Target Met', 'Sandbox nested IF(SUM(...))');
+      assert(evaluateSandboxFormula('=XLOOKUP("Laptop", A2:A5, C2:C5)', sb.grid) === '1200', 'Sandbox XLOOKUP');
+      assert(evaluateSandboxFormula('=VLOOKUP("Desk", A2:C5, 3)', sb.grid) === '800', 'Sandbox VLOOKUP');
+      assert(evaluateSandboxFormula('=SUMIF(B2:B5; "East"; C2:C5)', sb.grid) === 1350, 'Sandbox semicolon separator SUMIF');
+      assert(Array.isArray(evaluateSandboxFormula('=UNIQUE(B2:B5)', sb.grid)), 'Sandbox UNIQUE returns spill array');
+
+      // 3. Zero-cost Bot
+      const r1 = answerQuestion('how to use vlookup', { os: 'mac', separator: ',', lang: 'en' });
+      assert(r1?.type === 'formula' && r1.rawName === 'VLOOKUP', 'Bot answers "how to use vlookup"');
+      const r2 = answerQuestion('what is the shortcut in mac for autofit row height', { os: 'windows', separator: ',', lang: 'en' });
+      assert(r2?.type === 'shortcut' && r2.os === 'mac' && r2.item.id === 'rib-autofit-row', 'Bot detects Mac OS and finds AutoFit Row Height');
+      const r3 = answerQuestion('why do I get #SPILL!', { os: 'windows', separator: ',', lang: 'en' });
+      assert(r3?.type === 'error' && r3.title.includes('#SPILL!'), 'Bot decodes #SPILL! error');
+      const r4 = answerQuestion('VLOOKUP vs XLOOKUP', { os: 'windows', separator: ',', lang: 'en' });
+      assert(r4?.type === 'compare' && r4.items.length === 2, 'Bot compares VLOOKUP vs XLOOKUP');
+
+      const passed = results.filter((r) => r.ok).length;
+      document.getElementById('summary').innerHTML =
+        `<strong class="${passed === results.length ? 'pass' : 'fail'}">${passed} / ${results.length} tests passed</strong>`;
+      document.getElementById('log').textContent = results
+        .map((r) => `${r.ok ? '✅ PASS' : '❌ FAIL'}  ${r.msg}`)
+        .join('\n');
+    </script>
+  </body>
+</html>
