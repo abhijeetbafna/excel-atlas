@@ -10,6 +10,7 @@ const ASSETS = [
   './data/locales.js',
   './data/errors.js',
   './js/app.js',
+  './js/views.js',
   './js/search.js',
   './js/trainer.js',
   './js/sandbox.js',
