@@ -611,9 +611,9 @@ function renderBotReply(res) {
 
 function renderBotWidget() {
   const drawer = state.botOpen
-    ? `<aside class="bot-drawer no-print" aria-label="ExcelAtlas Assistant">
+    ? `<aside class="bot-drawer no-print" aria-label="Excel Shortcut Keys Assistant">
          <div class="bot-header">
-           <span>💬 ExcelAtlas Bot (Offline · $0)</span>
+           <span>💬 Excel Assistant (Offline · $0)</span>
            <button class="copy-btn" id="bot-close">✕</button>
          </div>
          <div class="bot-messages" id="bot-messages">
@@ -631,7 +631,7 @@ function renderBotWidget() {
          </div>
        </aside>`
     : '';
-  return `${drawer}<button class="bot-fab no-print" id="bot-toggle">💬 Ask ExcelAtlas</button>`;
+  return `${drawer}<button class="bot-fab no-print" id="bot-toggle">💬 Ask Excel Bot</button>`;
 }
 
 function render() {
@@ -666,7 +666,7 @@ function render() {
   if (state.tab === 'shortcuts') {
     if (filteredShortcuts.length === 0) {
       mainContent = `<div class="empty-state">No shortcuts match "<strong>${escapeHtml(state.query)}</strong>". Try clearing your filter.</div>`;
-    } else if (state.compareAll) {
+    } else if (state.density === 'compare') {
       mainContent = renderCompareTable(filteredShortcuts);
     } else if (state.density === 'compact') {
       mainContent = renderCompactShortcuts(filteredShortcuts);
@@ -729,24 +729,24 @@ function render() {
     <header class="site-header">
       <div class="container header-inner">
         <div class="brand">
-          <div class="brand-logo">EA</div>
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="34" height="34" viewBox="0 0 36 36" fill="none">
+              <rect x="3" y="3" width="30" height="30" rx="8" stroke="var(--accent)" stroke-width="2.2"/>
+              <rect x="7" y="7" width="22" height="19" rx="4.5" stroke="var(--accent)" stroke-width="1.6"/>
+              <path d="M13 13l10 8M23 13l-10 8" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
           <div>
-            <h1 class="brand-title">ExcelAtlas</h1>
-            <p class="brand-sub">OS-aware shortcuts &amp; formulas reference</p>
+            <h1 class="brand-title">Excel Shortcut Keys</h1>
+            <p class="brand-sub">Windows, macOS &amp; Web shortcuts, formulas &amp; sandbox</p>
           </div>
         </div>
         <div class="header-controls no-print">
           <div class="os-switcher" role="group" aria-label="Operating System">
-            <button class="os-btn ${state.os === 'windows' && !state.compareAll ? 'active' : ''}" data-os="windows">🪟 Windows</button>
-            <button class="os-btn ${state.os === 'mac' && !state.compareAll ? 'active' : ''}" data-os="mac">⌘ macOS</button>
-            <button class="os-btn ${state.os === 'web' && !state.compareAll ? 'active' : ''}" data-os="web">🌐 Web</button>
+            <button class="os-btn ${state.os === 'windows' ? 'active' : ''}" data-os="windows">🪟 Windows</button>
+            <button class="os-btn ${state.os === 'mac' ? 'active' : ''}" data-os="mac">⌘ macOS</button>
+            <button class="os-btn ${state.os === 'web' ? 'active' : ''}" data-os="web">🌐 Web</button>
           </div>
-          <button class="icon-btn ${state.compareAll ? 'active' : ''}" id="compare-toggle" title="Compare Windows, macOS, and Web side-by-side">
-            ⇄ Compare All
-          </button>
-          <button class="icon-btn" id="mac-guide-btn" title="How to map missing Alt shortcuts on Mac">
-            ⌘ Mac Setup
-          </button>
           <button class="icon-btn" id="cmd-open-btn" title="Quick Search (Cmd/Ctrl + K)">
             🔍 Quick Jump <span style="font-size:11px;opacity:0.7">${state.os === 'mac' ? '⌘K' : 'Ctrl+K'}</span>
           </button>
@@ -794,9 +794,14 @@ function render() {
                   />
                   <span class="search-kbd-hint">${state.os === 'mac' ? '⌘K' : 'Ctrl+K'}</span>
                 </div>
-                <div class="os-switcher" aria-label="View Density">
+                <div class="os-switcher" aria-label="View Mode">
                   <button class="os-btn ${state.density === 'cards' ? 'active' : ''}" data-density="cards">▦ Cards</button>
-                  <button class="os-btn ${state.density === 'compact' ? 'active' : ''}" data-density="compact">☰ Compact</button>
+                  <button class="os-btn ${state.density === 'compact' ? 'active' : ''}" data-density="compact">☰ List</button>
+                  ${
+                    state.tab === 'shortcuts'
+                      ? `<button class="os-btn ${state.density === 'compare' ? 'active' : ''}" data-density="compare" title="Compare Windows, macOS, and Web side-by-side">⇄ Compare OS</button>`
+                      : ''
+                  }
                 </div>`
               : ''
           }
@@ -813,6 +818,13 @@ function render() {
                     )
                     .join('')}
                 </div>
+                ${
+                  state.tab === 'shortcuts' && state.os === 'mac'
+                    ? `<button class="icon-btn" id="mac-guide-btn" title="Map missing Windows Alt sequences natively in Excel for Mac">
+                        ⌘ Custom Mac Keybindings Guide
+                      </button>`
+                    : ''
+                }
                 ${
                   state.tab === 'formulas'
                     ? `<div class="locale-toggle">

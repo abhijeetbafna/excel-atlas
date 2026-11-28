@@ -99,14 +99,9 @@ button {
 .brand-logo {
   width: 34px;
   height: 34px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #fff;
   display: grid;
   place-items: center;
-  font-weight: 800;
-  font-size: 16px;
-  letter-spacing: -0.5px;
+  flex-shrink: 0;
 }
 
 .brand-title {

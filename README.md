@@ -1,6 +1,6 @@
-# ExcelAtlas
+# Excel Shortcut Keys
 
-An OS-aware, zero-dependency web application for mastering **Excel keyboard shortcuts and formulas** across **Windows**, **macOS**, and **Excel for the Web**.
+An OS-aware, zero-dependency web application for mastering **Excel shortcut keys and formulas** across **Windows**, **macOS**, and **Excel for the Web**.
 
 ## Features
 

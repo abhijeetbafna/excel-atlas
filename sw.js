@@ -2,6 +2,7 @@ const CACHE_NAME = 'excelatlas-v1';
 const ASSETS = [
   './',
   './index.html',
+  './favicon.svg',
   './styles/main.css',
   './manifest.webmanifest',
   './data/shortcuts.js',
