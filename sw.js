@@ -1,4 +1,4 @@
-const CACHE_NAME = 'excelatlas-v1';
+const CACHE_NAME = 'excel-shortcut-keys-v2';
 const ASSETS = [
   './',
   './index.html',
