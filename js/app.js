@@ -90,7 +90,7 @@ const state = {
       role: 'bot',
       res: {
         type: 'fallback',
-        text: 'Hi! Ask me any Excel question (100% offline, zero AI cost). Try:',
+        text: 'Hi! Ask me how to use any formula, find a shortcut for Windows/Mac/Web, or fix an #ERROR. Try:',
         suggestions: [
           'How to use VLOOKUP?',
           'Shortcut in Mac for AutoFit Row Height',
@@ -611,9 +611,9 @@ function renderBotReply(res) {
 
 function renderBotWidget() {
   const drawer = state.botOpen
-    ? `<aside class="bot-drawer no-print" aria-label="Excel Shortcut Keys Assistant">
+    ? `<aside class="bot-drawer no-print" aria-label="Excel Helper">
          <div class="bot-header">
-           <span>💬 Excel Assistant (Offline · $0)</span>
+           <span>💬 Excel Helper</span>
            <button class="copy-btn" id="bot-close">✕</button>
          </div>
          <div class="bot-messages" id="bot-messages">
@@ -631,7 +631,7 @@ function renderBotWidget() {
          </div>
        </aside>`
     : '';
-  return `${drawer}<button class="bot-fab no-print" id="bot-toggle">💬 Ask Excel Bot</button>`;
+  return `${drawer}<button class="bot-fab no-print" id="bot-toggle">💬 Excel Helper</button>`;
 }
 
 function render() {
@@ -731,9 +731,8 @@ function render() {
         <div class="brand">
           <div class="brand-logo" aria-hidden="true">
             <svg width="34" height="34" viewBox="0 0 36 36" fill="none">
-              <rect x="3" y="3" width="30" height="30" rx="8" stroke="var(--accent)" stroke-width="2.2"/>
-              <rect x="7" y="7" width="22" height="19" rx="4.5" stroke="var(--accent)" stroke-width="1.6"/>
-              <path d="M13 13l10 8M23 13l-10 8" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="4" y="4" width="28" height="28" rx="7" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2.2"/>
+              <path d="M4 13h28M15 13v19M4 22h28" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round"/>
             </svg>
           </div>
           <div>
